@@ -261,3 +261,5 @@ dialog.largo { width: min(760px, 95vw); }
   max-height: 14rem; overflow: auto; font-size: .85rem; color: var(--pericolo);
   background: #fdf2f2; border: 1px solid #f1c4c4; border-radius: var(--raggio); padding: .5rem .75rem;
 }
+button.pericolo:not(.link) { background: var(--superficie); color: var(--pericolo); border-color: var(--pericolo); }
+button.pericolo:not(.link):hover { background: var(--pericolo); color: #fff; }

@@ -71,6 +71,7 @@ export async function renderClienti(vista, { percorso }) {
         </fieldset>
         <p class="nota" id="dlg-info"></p>
         <div class="azioni">
+          <button type="button" class="pericolo" id="elimina" hidden>Elimina cliente</button>
           <span class="spazio"></span>
           <button type="button" class="secondario" id="annulla">Annulla</button>
           <button type="submit">Salva</button>
@@ -222,6 +223,7 @@ export async function renderClienti(vista, { percorso }) {
       ? `Creato da ${nomeUtente(profili, c.creato_da) || '—'} il ${formatDataOra(c.creato_il)} · ` +
         `ultima modifica di ${nomeUtente(profili, c.modificato_da) || '—'} il ${formatDataOra(c.modificato_il)}`
       : '';
+    vista.querySelector('#elimina').hidden = !c;
 
     dlg.showModal();
     form.codice.focus();
@@ -258,6 +260,42 @@ export async function renderClienti(vista, { percorso }) {
 
     dlg.close();
     notifica(inModifica ? 'Cliente aggiornato.' : 'Cliente creato.');
+    if (await carica()) griglia.aggiorna(clienti);
+  });
+
+  // Eliminazione: si deve digitare il codice; a cascata spariscono rilevanza e dati delle schede
+  vista.querySelector('#elimina').addEventListener('click', async () => {
+    const c = inModifica;
+    if (!c) return;
+    const { count, error } = await supabase
+      .from('righe_scheda')
+      .select('id', { count: 'exact', head: true })
+      .eq('cliente_id', c.id);
+    if (errore(error, 'Controllo dati')) return;
+
+    const avviso = count
+      ? `ATTENZIONE: verranno eliminati anche i suoi dati in ${count} ${count === 1 ? 'scheda' : 'schede'} adempimento (tutti gli anni).`
+      : 'Il cliente non ha dati nelle schede adempimento.';
+    const risposta = prompt(
+      `Eliminare il cliente ${c.codice} – ${c.denominazione}?\n${avviso}\n` +
+      'Verrà eliminata anche la rilevanza degli adempimenti in tutti gli anni. L\'operazione non si può annullare.\n' +
+      '(Se il cliente è solo cessato, è meglio togliere la spunta "Cliente attivo".)\n\n' +
+      `Per confermare scrivi il codice cliente (${c.codice}):`,
+    );
+    if (risposta === null) return;
+    if (risposta.trim() !== c.codice) {
+      notifica('Codice non corrispondente: il cliente non è stato eliminato.', 'errore');
+      return;
+    }
+
+    const { data, error: err } = await supabase.from('clienti').delete().eq('id', c.id).select('id');
+    if (errore(err, 'Eliminazione cliente')) return;
+    if (!data.length) {
+      notifica('Il cliente non è stato eliminato (permesso mancante?).', 'errore');
+      return;
+    }
+    dlg.close();
+    notifica(`Cliente ${c.codice} eliminato.`);
     if (await carica()) griglia.aggiorna(clienti);
   });
 

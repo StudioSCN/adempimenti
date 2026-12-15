@@ -35,6 +35,7 @@ Eseguire in ordine nel **SQL Editor** di Supabase:
 4. `0004_permessi_espliciti.sql`: permessi sulle tabelle per gli utenti loggati
 5. `0005_rilevanza_per_anno.sql`: rilevanza per anno (`clienti_annualita`), nome utenti modificabile
 6. `0006_elimina_annualita.sql`: permesso di eliminare un anno (con i suoi dati)
+7. `0007_elimina_cliente.sql`: permesso di eliminare un cliente (con i suoi dati)
 
 ## Utenti
 

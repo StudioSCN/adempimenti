@@ -57,8 +57,15 @@ export async function renderAttivita(vista) {
   if (errore(err, 'Caricamento registro')) return;
 
   const clienti = new Map(resClienti.data.map((c) => [c.id, c]));
+  // Clienti eliminati: il nome si recupera dalla loro riga di eliminazione nel registro
+  for (const r of resReg.data) {
+    if (r.tabella === 'clienti' && r.dati_prima && !clienti.has(r.dati_prima.id)) clienti.set(r.dati_prima.id, r.dati_prima);
+  }
   const adempimenti = new Map(resAdp.data.map((a) => [a.id, a]));
   const annualita = new Map(resAnni.data.map((a) => [a.id, a]));
+  for (const r of resReg.data) {
+    if (r.tabella === 'annualita' && r.dati_prima && !annualita.has(r.dati_prima.id)) annualita.set(r.dati_prima.id, r.dati_prima);
+  }
   const colonne = new Map(resColonne.data.map((c) => [`${c.adempimento_id}.${c.chiave}`, c]));
 
   const nomeCliente = (id) => {

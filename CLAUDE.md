@@ -5,7 +5,7 @@ Più utenti, ognuno con il proprio login, lavorano sulla stessa base dati; deve 
 
 ## Modello
 - **Anagrafica utenti** (`profili`): utenti creati a mano da Supabase; a ciascuno si assegna un colore da tavolozza fissa (`PALETTE` in `web/js/costanti.js` = vincolo CHECK su `profili.colore`).
-- **Anagrafica clienti** (`clienti`): codice, denominazione, gruppo, tipologia (enum `tipologia_cliente`), attivo. Niente eliminazione: si disattiva.
+- **Anagrafica clienti** (`clienti`): codice, denominazione, gruppo, tipologia (enum `tipologia_cliente`), attivo. Di norma un cliente cessato si disattiva; dalla 0007 si può anche eliminare (conferma digitando il codice), con cascata su rilevanza e righe scheda.
 - **Adempimenti** (`adempimenti`): un record per ogni scheda (per ora solo IMU). Si creano via SQL; il menu e le colonne dell'anagrafica clienti si generano da questa tabella.
 - **Rilevanza** (`clienti_annualita`, dalla 0005): una riga per coppia cliente-annualità con `rilevante` (cambia di anno in anno). Non si cancella mai: togliere la spunta = `rilevante=false`. L'anagrafica clienti ha un selettore anno (`#/clienti/<anno>`); aprire un anno (insert in `annualita`) copia la rilevanza dall'anno precedente (trigger `copia_rilevanza_nuovo_anno`). La vecchia `clienti_adempimenti` è stata eliminata.
 - **Annualità** (`annualita`): ogni adempimento è diviso per anno (linguette in cima alla scheda, rotta `#/adempimento/<codice>/<anno>`).
