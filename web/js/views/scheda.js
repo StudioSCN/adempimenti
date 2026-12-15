@@ -4,15 +4,15 @@
 // Colonne: codice e denominazione del cliente + colonne configurate in colonne_scheda.
 
 import { supabase } from '../supabase.js';
-import { caricaProfili, caricaTutte, nomeUtente } from '../dati.js';
+import { caricaProfili, caricaTutte, eliminaAnnualita, nomeUtente } from '../dati.js';
 import { creaGriglia } from '../griglia.js';
 import { colonnaGriglia, campoModulo, leggiCampo, uguali } from '../colonne.js';
-import { esc, formatDataOra, notifica, errore } from '../utils.js';
+import { esc, formatDataOra, notifica, errore, vai } from '../utils.js';
 
 const COLONNE_CLIENTE = (anno) => [
-  { id: 'codice', titolo: 'Codice cliente' },
+  { id: 'codice', titolo: 'Codice cliente', fissa: true },
   {
-    id: 'denominazione', titolo: 'Denominazione',
+    id: 'denominazione', titolo: 'Denominazione', fissa: true,
     html: (r) => `${esc(r.denominazione)}${r.rilevante ? '' : ` <span class="etichetta-tenue" title="Ha dati in questo anno ma l'adempimento non è spuntato in Anagrafica clienti per il ${anno}">non rilevante nel ${anno}</span>`}`,
   },
 ];
@@ -50,11 +50,12 @@ export async function renderScheda(vista, { percorso }) {
 
   vista.innerHTML = `
     <header class="intestazione-pagina">
-      <h2>${esc(adempimento.nome)}${annualita ? ` <span class="anno-titolo">${annualita.anno}</span>` : ''}</h2>
+      <h2>${esc(adempimento.nome)}</h2>
     </header>
     <nav class="linguette" aria-label="Anno">
       ${anni.map((a) => `<a href="#/adempimento/${esc(adempimento.codice)}/${a.anno}" class="${a.id === annualita?.id ? 'attiva' : ''}">${a.anno}</a>`).join('')}
       <button type="button" class="link" id="nuovo-anno">+ Anno</button>
+      ${annualita ? `<button type="button" class="link pericolo" id="elimina-anno" title="Elimina l'anno ${annualita.anno} di ${esc(adempimento.nome)} con i suoi dati">Elimina ${annualita.anno}</button>` : ''}
     </nav>
     <div id="griglia"></div>
 
@@ -88,6 +89,12 @@ export async function renderScheda(vista, { percorso }) {
     }
     notifica(`Annualità ${anno} creata.`);
     location.hash = `#/adempimento/${adempimento.codice}/${anno}`;
+  });
+
+  vista.querySelector('#elimina-anno')?.addEventListener('click', async () => {
+    if (await eliminaAnnualita([annualita.id], annualita.anno, `${adempimento.nome} ${annualita.anno}`)) {
+      vai(`#/adempimento/${adempimento.codice}`);
+    }
   });
 
   if (!annualita) {

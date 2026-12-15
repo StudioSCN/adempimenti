@@ -66,3 +66,9 @@ export function errore(err, contesto = 'Operazione non riuscita') {
   notifica(`${contesto}: ${err.message}`, 'errore');
   return true;
 }
+
+/** Va a un indirizzo interno; se è già quello corrente, ridisegna comunque la pagina. */
+export function vai(hash) {
+  if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange'));
+  else location.hash = hash;
+}

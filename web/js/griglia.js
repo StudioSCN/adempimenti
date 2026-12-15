@@ -46,14 +46,16 @@ const salvaOrdineColonne = (id, ordine) => salvaPreferenza(id, 'colonne', ordine
 
 const LARGHEZZA_MINIMA = 40; // px
 
-/** Applica un ordine salvato (elenco di id); le colonne non presenti restano in fondo. */
+/** Applica un ordine salvato (elenco di id); le colonne non presenti restano in fondo.
+ *  Le colonne "fisse" restano sempre per prime. */
 function ordinaColonne(colonne, ordine) {
-  if (!Array.isArray(ordine)) return [...colonne];
+  const fissePrima = (elenco) => [...elenco.filter((c) => c.fissa), ...elenco.filter((c) => !c.fissa)];
+  if (!Array.isArray(ordine)) return fissePrima(colonne);
   const pos = new Map(ordine.map((id, i) => [id, i]));
-  return colonne
+  return fissePrima(colonne
     .map((c, i) => ({ c, chiave: pos.get(c.id) ?? ordine.length + i }))
     .sort((a, b) => a.chiave - b.chiave)
-    .map((x) => x.c);
+    .map((x) => x.c));
 }
 
 export function creaGriglia(contenitore, opzioni) {
@@ -85,6 +87,7 @@ export function creaGriglia(contenitore, opzioni) {
     if (c.tipo === 'booleano') return v ? 'Sì' : 'No';
     return vuoto(v) ? '' : String(v);
   };
+  const classi = (c) => `${c.classe ?? ''} ${c.fissa ? 'fissa' : ''}`;
   const cella = (c, r) => (c.html ? c.html(r) : esc(testo(c, r)));
   const chiaveOrdine = (c, r) => {
     if (c.ordina) return c.ordina(r);
@@ -134,12 +137,12 @@ export function creaGriglia(contenitore, opzioni) {
   function disegnaIntestazioni() {
     thead.innerHTML = `
       <tr class="intestazioni">
-        ${colonne.map((c) => `<th data-col="${esc(c.id)}" draggable="true"${stileLarghezza(c)}
-             class="${c.ordinabile === false ? '' : 'ordinabile'} ${c.classe ?? ''}"
-             title="${c.ordinabile === false ? '' : 'Clic per ordinare · '}Trascina per spostare la colonna">${esc(c.titolo)}<span class="freccia"></span><span class="maniglia" title="Trascina per cambiare la larghezza · doppio clic per adattarla al contenuto"></span></th>`).join('')}
+        ${colonne.map((c) => `<th data-col="${esc(c.id)}" draggable="${c.fissa ? 'false' : 'true'}"${stileLarghezza(c)}
+             class="${c.ordinabile === false ? '' : 'ordinabile'} ${classi(c)}"
+             title="${c.ordinabile === false ? '' : 'Clic per ordinare'}${c.fissa ? '' : ' · Trascina per spostare la colonna'}">${esc(c.titolo)}<span class="freccia"></span><span class="maniglia" title="Trascina per cambiare la larghezza · doppio clic per adattarla al contenuto"></span></th>`).join('')}
       </tr>
       <tr class="riga-filtri">
-        ${colonne.map((c) => `<th data-col="${esc(c.id)}" class="${c.classe ?? ''}"${stileLarghezza(c)}>${controlloFiltro(c)}</th>`).join('')}
+        ${colonne.map((c) => `<th data-col="${esc(c.id)}" class="${classi(c)}"${stileLarghezza(c)}>${controlloFiltro(c)}</th>`).join('')}
       </tr>`;
     ripristina.hidden = !leggiOrdineColonne(id) && !Object.keys(larghezze).length;
   }
@@ -174,6 +177,23 @@ export function creaGriglia(contenitore, opzioni) {
     return r * dir;
   }
 
+  /** Colonne fisse: ognuna resta incollata a sinistra, subito dopo le precedenti. */
+  function posizionaFisse() {
+    const intestazioni = [...thead.querySelectorAll('.intestazioni th')];
+    let sinistra = 0;
+    colonne.forEach((c, i) => {
+      if (!c.fissa) return;
+      const ultima = !colonne[i + 1]?.fissa;
+      const celle = [...thead.querySelectorAll('tr'), ...tbody.rows]
+        .map((tr) => (tr.cells.length === colonne.length ? tr.cells[i] : null)).filter(Boolean);
+      for (const cel of celle) {
+        cel.style.left = `${sinistra}px`;
+        cel.classList.toggle('ultima-fissa', ultima);
+      }
+      sinistra += intestazioni[i].getBoundingClientRect().width;
+    });
+  }
+
   function disegnaCorpo() {
     let visibili = righe.filter(passa);
     const c = stato.ordina && colonne.find((x) => x.id === stato.ordina.col);
@@ -186,8 +206,8 @@ export function creaGriglia(contenitore, opzioni) {
       ? visibili.map((r) => `
           <tr data-chiave="${esc(chiaveRiga(r))}" class="${onClickRiga ? 'cliccabile' : ''} ${classeRiga ? classeRiga(r) : ''}">
             ${colonne.map((col) => (larghezze[col.id]
-              ? `<td class="tagliata ${col.classe ?? ''}"${stileLarghezza(col)} title="${esc(testo(col, r))}">${cella(col, r)}</td>`
-              : `<td class="${col.classe ?? ''}">${cella(col, r)}</td>`)).join('')}
+              ? `<td class="tagliata ${classi(col)}"${stileLarghezza(col)} title="${esc(testo(col, r))}">${cella(col, r)}</td>`
+              : `<td class="${classi(col)}">${cella(col, r)}</td>`)).join('')}
           </tr>`).join('')
       : `<tr><td colspan="${colonne.length}" class="vuoto">${righe.length ? 'Nessun risultato con i filtri impostati.' : esc(testoVuoto)}</td></tr>`;
 
@@ -195,6 +215,7 @@ export function creaGriglia(contenitore, opzioni) {
       ? `${righe.length} ${righe.length === 1 ? 'riga' : 'righe'}`
       : `${visibili.length} di ${righe.length} righe`;
     azzera.hidden = !Object.values(stato.filtri).some(Boolean);
+    posizionaFisse();
 
     thead.querySelectorAll('.intestazioni th[data-col]').forEach((th) => {
       const attiva = stato.ordina?.col === th.dataset.col;
@@ -249,7 +270,7 @@ export function creaGriglia(contenitore, opzioni) {
   });
 
   thead.addEventListener('dragover', (e) => {
-    const th = e.target.closest('.intestazioni th[data-col]');
+    const th = e.target.closest('.intestazioni th[data-col]:not(.fissa)');
     if (!trascinata || !th) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
@@ -262,7 +283,7 @@ export function creaGriglia(contenitore, opzioni) {
   });
 
   thead.addEventListener('drop', (e) => {
-    const th = e.target.closest('.intestazioni th[data-col]');
+    const th = e.target.closest('.intestazioni th[data-col]:not(.fissa)');
     if (!trascinata || !th) return;
     e.preventDefault();
     const bersaglio = th.dataset.col;
@@ -319,6 +340,7 @@ export function creaGriglia(contenitore, opzioni) {
     const px = Math.max(LARGHEZZA_MINIMA, Math.round(ridimensiona.w0 + e.clientX - ridimensiona.x0));
     larghezze[ridimensiona.col] = px;
     applicaLarghezza(ridimensiona.indice, px);
+    posizionaFisse();
   });
 
   const fineRidimensiona = () => {
@@ -346,7 +368,7 @@ export function creaGriglia(contenitore, opzioni) {
     salvaOrdineColonne(id, null);
     salvaPreferenza(id, 'larghezze', null);
     larghezze = {};
-    colonne = [...colonneDefinite];
+    colonne = ordinaColonne(colonneDefinite, null);
     disegnaIntestazioni();
     disegnaCorpo();
   });

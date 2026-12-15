@@ -3,10 +3,11 @@
 // nell'anno selezionato (la rilevanza può cambiare di anno in anno).
 
 import { supabase } from '../supabase.js';
-import { caricaAdempimenti, caricaAnnualita, caricaProfili, caricaTutte, impostaRilevanza, nomeUtente } from '../dati.js';
+import { caricaAdempimenti, caricaAnnualita, caricaProfili, caricaTutte, eliminaAnnualita, impostaRilevanza, nomeUtente } from '../dati.js';
+import { apriImportazione } from '../importa-clienti.js';
 import { creaGriglia } from '../griglia.js';
 import { TIPOLOGIE, OPZIONI_TIPOLOGIA } from '../costanti.js';
-import { esc, formatDataOra, notifica, errore } from '../utils.js';
+import { esc, formatDataOra, notifica, errore, vai } from '../utils.js';
 
 export async function renderClienti(vista, { percorso }) {
   const [adempimenti, annualita] = await Promise.all([caricaAdempimenti(), caricaAnnualita()]);
@@ -23,11 +24,15 @@ export async function renderClienti(vista, { percorso }) {
   vista.innerHTML = `
     <header class="intestazione-pagina">
       <h2>Anagrafica clienti</h2>
-      <button type="button" id="nuovo">+ Nuovo cliente</button>
+      <div class="pulsanti">
+        <button type="button" class="secondario" id="importa">Importa da Excel</button>
+        <button type="button" id="nuovo">+ Nuovo cliente</button>
+      </div>
     </header>
     <nav class="linguette" aria-label="Anno">
       ${anni.map((a) => `<a href="#/clienti/${a}" class="${a === anno ? 'attiva' : ''}">${a}</a>`).join('')}
       <button type="button" class="link" id="nuovo-anno" title="Apre l'anno per tutti gli adempimenti">+ Anno</button>
+      ${anno ? `<button type="button" class="link pericolo" id="elimina-anno" title="Elimina l'anno ${anno} di tutti gli adempimenti, con i loro dati">Elimina ${anno}</button>` : ''}
     </nav>
     <p class="nota">${anno
       ? `Le spunte degli adempimenti valgono per il <strong>${anno}</strong>. Quando si apre un anno nuovo vengono copiate dall'anno precedente.`
@@ -134,7 +139,13 @@ export async function renderClienti(vista, { percorso }) {
     } else {
       notifica(`L'anno ${nuovo} è già aperto per tutti gli adempimenti.`);
     }
-    location.hash = `#/clienti/${nuovo}`;
+    vai(`#/clienti/${nuovo}`);
+  });
+
+  vista.querySelector('#elimina-anno')?.addEventListener('click', async () => {
+    const ids = [...annualitaDi.values()];
+    const nomi = adempimenti.filter((a) => annualitaDi.has(a.id)).map((a) => a.nome).join(', ');
+    if (await eliminaAnnualita(ids, anno, `l'anno ${anno} (${nomi})`)) vai('#/clienti');
   });
 
   if (!(await carica())) return;
@@ -146,8 +157,8 @@ export async function renderClienti(vista, { percorso }) {
     testoVuoto: 'Nessun cliente: aggiungine uno con "+ Nuovo cliente".',
     classeRiga: (r) => (r.attivo ? '' : 'disattivo'),
     colonne: [
-      { id: 'codice', titolo: 'Codice cliente' },
-      { id: 'denominazione', titolo: 'Denominazione' },
+      { id: 'codice', titolo: 'Codice cliente', fissa: true },
+      { id: 'denominazione', titolo: 'Denominazione', fissa: true },
       { id: 'gruppo', titolo: 'Gruppo di riferimento' },
       { id: 'tipologia', titolo: 'Tipologia', tipo: 'scelta', opzioni: OPZIONI_TIPOLOGIA, testo: (r) => TIPOLOGIE[r.tipologia] },
       { id: 'attivo', titolo: 'Cliente attivo', tipo: 'booleano', classe: 'centro' },
@@ -252,4 +263,7 @@ export async function renderClienti(vista, { percorso }) {
 
   vista.querySelector('#annulla').addEventListener('click', () => dlg.close());
   vista.querySelector('#nuovo').addEventListener('click', () => apriDialog());
+  vista.querySelector('#importa').addEventListener('click', () => apriImportazione(vista, clienti, async () => {
+    if (await carica()) griglia.aggiorna(clienti);
+  }));
 }

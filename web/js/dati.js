@@ -1,5 +1,5 @@
 import { supabase } from './supabase.js';
-import { errore } from './utils.js';
+import { errore, notifica } from './utils.js';
 
 const PASSO = 1000; // righe massime restituite da Supabase per singola richiesta
 
@@ -64,4 +64,32 @@ export async function impostaRilevanza(annualitaId, clienteId, rilevante) {
       { onConflict: 'annualita_id,cliente_id' },
     );
   return !errore(error, 'Salvataggio rilevanza');
+}
+
+/**
+ * Elimina una o più annualità dello stesso anno, dopo conferma (si deve digitare l'anno).
+ * A cascata si eliminano anche rilevanza e dati delle schede di quell'anno.
+ * Restituisce true se eliminate.
+ */
+export async function eliminaAnnualita(idAnnualita, anno, descrizione) {
+  const { count, error } = await supabase
+    .from('righe_scheda')
+    .select('id', { count: 'exact', head: true })
+    .in('annualita_id', idAnnualita);
+  if (errore(error, 'Controllo dati')) return false;
+
+  const avviso = count
+    ? `ATTENZIONE: verranno eliminati anche i dati inseriti per ${count} ${count === 1 ? 'cliente' : 'clienti'}.`
+    : 'Non ci sono dati inseriti in questo anno.';
+  const risposta = prompt(`Eliminare ${descrizione}?\n${avviso}\nVerrà eliminata anche la rilevanza dei clienti per quell'anno.\n\nPer confermare scrivi l'anno (${anno}):`);
+  if (risposta === null) return false;
+  if (risposta.trim() !== String(anno)) {
+    notifica('Anno non corrispondente: nulla è stato eliminato.', 'errore');
+    return false;
+  }
+
+  const { error: err } = await supabase.from('annualita').delete().in('id', idAnnualita);
+  if (errore(err, 'Eliminazione anno')) return false;
+  notifica(`${descrizione} eliminato.`);
+  return true;
 }

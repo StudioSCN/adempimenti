@@ -144,7 +144,7 @@ dialog .modulo { margin-top: 0; }
 }
 /* Le colonne si adattano al contenuto (width: max-content); si possono restringere a mano */
 .griglia { width: max-content; border-collapse: separate; border-spacing: 0; font-size: .92rem; color: var(--testo); }
-.griglia thead { position: sticky; top: 0; z-index: 1; }
+.griglia thead { position: sticky; top: 0; z-index: 3; }
 .griglia thead th { background: #dfe5ed; text-align: left; }
 .griglia .intestazioni th {
   padding: .55rem .7rem; font-weight: 700; font-size: .82rem; color: #111827;
@@ -199,10 +199,6 @@ dialog .modulo { margin-top: 0; }
 .linguette a:hover { border-color: var(--primario); color: var(--primario-scuro); }
 .linguette a.attiva { color: #fff; background: var(--primario); border-color: var(--primario); }
 .linguette button.link { padding: .4rem .75rem; font-weight: 600; }
-.anno-titolo {
-  display: inline-block; margin-left: .35rem; padding: .05rem .6rem; border-radius: 6px;
-  background: var(--primario); color: #fff; font-variant-numeric: tabular-nums;
-}
 
 /* Spostamento colonne con drag&drop */
 .griglia .intestazioni th[draggable="true"] { cursor: grab; }
@@ -246,3 +242,22 @@ dialog .modulo { margin-top: 0; }
 .griglia .intestazioni th[style] { overflow: hidden; text-overflow: ellipsis; }
 .griglia td.tagliata { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .griglia td.dettaglio { white-space: normal; min-width: 18rem; }
+
+/* ---------- Colonne fisse (scorrimento orizzontale) ---------- */
+/* "left" lo imposta griglia.js; sticky fa anche da riferimento per la maniglia */
+.griglia .fissa, .griglia .intestazioni th.fissa { position: sticky; z-index: 1; }
+.griglia td.fissa { background: var(--superficie); }
+.griglia .ultima-fissa { box-shadow: inset -2px 0 0 #9aa6b5; }
+.griglia .intestazioni th.fissa.cade-prima, .griglia .intestazioni th.fissa.cade-dopo { box-shadow: none; }
+
+/* ---------- Pulsanti e messaggi vari ---------- */
+.pulsanti { display: flex; gap: .5rem; }
+button.link.pericolo { color: var(--pericolo); }
+dialog.largo { width: min(760px, 95vw); }
+.riepilogo { margin: .25rem 0; padding-left: 1.2rem; line-height: 1.7; }
+.testo-errore { color: var(--pericolo); }
+.messaggio.errore { color: var(--pericolo); font-weight: 600; }
+.elenco-errori {
+  max-height: 14rem; overflow: auto; font-size: .85rem; color: var(--pericolo);
+  background: #fdf2f2; border: 1px solid #f1c4c4; border-radius: var(--raggio); padding: .5rem .75rem;
+}
