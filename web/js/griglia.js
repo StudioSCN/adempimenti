@@ -15,6 +15,8 @@
 //   fissa       true: resta a sinistra nello scorrimento orizzontale (sempre per prima)
 //   gruppo      nome del blocco: colonne consecutive con lo stesso gruppo hanno
 //               un'intestazione comune e sono separate dalle altre
+//               (il blocco si comprime/espande dal pulsante nella sua intestazione)
+//   idGruppo    chiave stabile del blocco per ricordare se è compresso (default: gruppo)
 //   modifica    modifica direttamente nella cella:
 //                 { editor: r => HTML di un input/select, leggi: el => valore,
 //                   salva: async (r, valore) => true se riuscito }
@@ -87,7 +89,36 @@ export function creaGriglia(contenitore, opzioni) {
   if (!statiSalvati.has(id)) statiSalvati.set(id, { ordina: ordinamentoIniziale, filtri: {} });
   const stato = statiSalvati.get(id);
 
-  let colonne = ordinaColonne(colonneDefinite, leggiOrdineColonne(id));
+  // tutte: tutte le colonne nell'ordine scelto; colonne: quelle mostrate (i blocchi
+  // compressi sono sostituiti da una sola colonna segnaposto)
+  let tutte = ordinaColonne(colonneDefinite, leggiOrdineColonne(id));
+  const chiaveBlocco = (c) => c.idGruppo ?? c.gruppo;
+  let chiusi = new Set(leggiPreferenza(id, 'blocchi') ?? []);
+  const segnaposto = (c) => ({
+    id: `__blocco__${chiaveBlocco(c)}`,
+    titolo: '',
+    gruppo: c.gruppo,
+    idGruppo: chiaveBlocco(c),
+    segnaposto: true,
+    ordinabile: false,
+    filtrabile: false,
+    testo: () => '',
+    html: () => '',
+    classe: 'segnaposto',
+    classeCella: c.classeCella,
+  });
+  function calcolaVisibili() {
+    const risultato = [];
+    const fatti = new Set();
+    for (const c of tutte) {
+      const k = c.gruppo ? chiaveBlocco(c) : null;
+      if (k && chiusi.has(k)) {
+        if (!fatti.has(k)) { fatti.add(k); risultato.push(segnaposto(c)); }
+      } else risultato.push(c);
+    }
+    return risultato;
+  }
+  let colonne = calcolaVisibili();
   // Larghezze impostate a mano (px); le colonne senza larghezza si adattano al contenuto
   let larghezze = leggiPreferenza(id, 'larghezze') ?? {};
   const stileLarghezza = (c) => (larghezze[c.id]
@@ -194,9 +225,13 @@ export function creaGriglia(contenitore, opzioni) {
       }
       let j = i;
       while (j + 1 < colonne.length && !colonne[j + 1].fissa && (colonne[j + 1].gruppo ?? null) === (c.gruppo ?? null)) j += 1;
-      const azioni = c.gruppo && azioniGruppo ? azioniGruppo(c.gruppo) : '';
+      const chiuso = c.gruppo && chiusi.has(chiaveBlocco(c));
+      const azioni = c.gruppo && azioniGruppo && !chiuso ? azioniGruppo(c.gruppo) : '';
+      const interruttore = c.gruppo
+        ? `<button type="button" class="interruttore-blocco" data-blocco="${esc(chiaveBlocco(c))}" title="${chiuso ? 'Espandi' : 'Comprimi'} il blocco">${chiuso ? '▸' : '▾'}</button>`
+        : '';
       celle.push(`<th colspan="${j - i + 1}" class="${c.gruppo ? 'blocco' : ''} ${inizioGruppo.has(c.id) ? 'inizio-gruppo' : ''}">
-        ${c.gruppo ? `<span class="nome-blocco">${esc(c.gruppo)}</span>${azioni}` : ''}</th>`);
+        ${c.gruppo ? `${interruttore}<span class="nome-blocco">${esc(c.gruppo)}</span>${azioni}` : ''}</th>`);
       i = j + 1;
     }
     return `<tr class="riga-gruppi">${celle.join('')}</tr>`;
@@ -210,9 +245,9 @@ export function creaGriglia(contenitore, opzioni) {
     thead.innerHTML = `
       ${rigaGruppi()}
       <tr class="intestazioni">
-        ${colonne.map((c) => `<th data-col="${esc(c.id)}" draggable="${c.fissa ? 'false' : 'true'}"${stile(c)}
+        ${colonne.map((c) => `<th data-col="${esc(c.id)}" draggable="${c.fissa || c.segnaposto ? 'false' : 'true'}"${stile(c)}
              class="${c.ordinabile === false ? '' : 'ordinabile'} ${classi(c)}"
-             title="${c.ordinabile === false ? '' : 'Clic per ordinare'}${c.fissa ? '' : ' · Trascina per spostare la colonna'}">${esc(c.titolo)}<span class="freccia"></span><span class="maniglia" title="Trascina per cambiare la larghezza · doppio clic per adattarla al contenuto"></span></th>`).join('')}
+             title="${c.segnaposto ? 'Blocco compresso' : `${c.ordinabile === false ? '' : 'Clic per ordinare'}${c.fissa ? '' : ' · Trascina per spostare la colonna'}`}">${esc(c.titolo)}<span class="freccia"></span><span class="maniglia" title="Trascina per cambiare la larghezza · doppio clic per adattarla al contenuto"></span></th>`).join('')}
       </tr>
       <tr class="riga-filtri">
         ${colonne.map((c) => `<th data-col="${esc(c.id)}" class="${classi(c)}"${stile(c)}>${controlloFiltro(c)}</th>`).join('')}
@@ -221,7 +256,7 @@ export function creaGriglia(contenitore, opzioni) {
   }
 
   function passa(r) {
-    for (const c of colonne) {
+    for (const c of tutte) { // anche le colonne dei blocchi compressi
       const f = stato.filtri[c.id];
       if (!f) continue;
       if (c.tipo === 'booleano') {
@@ -275,7 +310,7 @@ export function creaGriglia(contenitore, opzioni) {
   function disegnaCorpo() {
     chiudiEditorSenzaSalvare();
     visibili = righe.filter(passa);
-    const c = stato.ordina && colonne.find((x) => x.id === stato.ordina.col);
+    const c = stato.ordina && tutte.find((x) => x.id === stato.ordina.col);
     if (c) {
       const dir = stato.ordina.dir === 'desc' ? -1 : 1;
       visibili = [...visibili].sort((a, b) => confronta(a, b, c, dir));
@@ -323,6 +358,16 @@ export function creaGriglia(contenitore, opzioni) {
 
   // Ordinamento: clic ciclico crescente -> decrescente -> nessuno
   thead.addEventListener('click', (e) => {
+    const interruttore = e.target.closest('[data-blocco]');
+    if (interruttore) {
+      const k = interruttore.dataset.blocco;
+      if (chiusi.has(k)) chiusi.delete(k); else chiusi.add(k);
+      salvaPreferenza(id, 'blocchi', chiusi.size ? [...chiusi] : null);
+      colonne = calcolaVisibili();
+      disegnaIntestazioni();
+      disegnaCorpo();
+      return;
+    }
     const th = e.target.closest('.intestazioni th.ordinabile');
     if (!th || e.target.closest('.maniglia')) return;
     const col = th.dataset.col;
@@ -448,7 +493,7 @@ export function creaGriglia(contenitore, opzioni) {
   });
 
   thead.addEventListener('dragover', (e) => {
-    const th = e.target.closest('.intestazioni th[data-col]:not(.fissa)');
+    const th = e.target.closest('.intestazioni th[data-col]:not(.fissa):not(.segnaposto)');
     if (!trascinata || !th) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
@@ -461,16 +506,17 @@ export function creaGriglia(contenitore, opzioni) {
   });
 
   thead.addEventListener('drop', (e) => {
-    const th = e.target.closest('.intestazioni th[data-col]:not(.fissa)');
+    const th = e.target.closest('.intestazioni th[data-col]:not(.fissa):not(.segnaposto)');
     if (!trascinata || !th) return;
     e.preventDefault();
     const bersaglio = th.dataset.col;
     if (bersaglio === trascinata) return;
-    const mossa = colonne.find((c) => c.id === trascinata);
-    const resto = colonne.filter((c) => c.id !== trascinata);
+    const mossa = tutte.find((c) => c.id === trascinata);
+    const resto = tutte.filter((c) => c.id !== trascinata);
     resto.splice(resto.findIndex((c) => c.id === bersaglio) + (oltreMeta(th, e) ? 1 : 0), 0, mossa);
-    colonne = resto;
-    salvaOrdineColonne(id, colonne.map((c) => c.id));
+    tutte = resto;
+    colonne = calcolaVisibili();
+    salvaOrdineColonne(id, tutte.map((c) => c.id));
     disegnaIntestazioni();
     disegnaCorpo();
   });
@@ -546,7 +592,8 @@ export function creaGriglia(contenitore, opzioni) {
     salvaOrdineColonne(id, null);
     salvaPreferenza(id, 'larghezze', null);
     larghezze = {};
-    colonne = ordinaColonne(colonneDefinite, null);
+    tutte = ordinaColonne(colonneDefinite, null);
+    colonne = calcolaVisibili();
     disegnaIntestazioni();
     disegnaCorpo();
   });

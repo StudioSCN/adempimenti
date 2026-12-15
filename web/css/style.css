@@ -290,3 +290,11 @@ button.mini {
   text-transform: none; letter-spacing: 0; font-weight: 600; white-space: nowrap;
 }
 button.mini:hover { background: var(--primario-chiaro); }
+
+/* Blocchi compressi / espansi */
+.interruttore-blocco {
+  background: none; border: none; color: #1f2937; padding: 0 .35rem 0 0;
+  font-size: .85rem; line-height: 1; cursor: pointer;
+}
+.interruttore-blocco:hover { background: none; color: var(--primario); }
+.griglia .segnaposto { min-width: 2.5rem; }

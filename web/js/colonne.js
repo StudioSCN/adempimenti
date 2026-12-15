@@ -37,6 +37,7 @@ export function colonnaGriglia(def, profili, anno) {
     id: `dati_${def.chiave}`,
     titolo: testoAnno(def.titolo, anno),
     gruppo: def.gruppo ? testoAnno(def.gruppo, anno) : null,
+    idGruppo: def.gruppo ?? null, // uguale in tutti gli anni
     valore: v,
     testo: (r) => testoValore(def, v(r), profili),
   };
