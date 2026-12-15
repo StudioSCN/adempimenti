@@ -7,7 +7,10 @@ Più utenti, ognuno con il proprio login, lavorano sulla stessa base dati; deve 
 - **Anagrafica utenti** (`profili`): utenti creati a mano da Supabase; a ciascuno si assegna un colore da tavolozza fissa (`PALETTE` in `web/js/costanti.js` = vincolo CHECK su `profili.colore`).
 - **Anagrafica clienti** (`clienti`): codice, denominazione, gruppo, tipologia (enum `tipologia_cliente`), attivo. Niente eliminazione: si disattiva.
 - **Adempimenti** (`adempimenti`): un record per ogni scheda (per ora solo IMU). Si creano via SQL; il menu e le colonne dell'anagrafica clienti si generano da questa tabella.
-- **Rilevanza / righe scheda** (`clienti_adempimenti`): una riga per coppia cliente-adempimento con `rilevante`. Non si cancella mai (togliere la spunta = `rilevante=false`) così i dati della scheda non si perdono. Le colonne specifiche delle schede verranno costruite con l'utente, una alla volta.
+- **Rilevanza** (`clienti_adempimenti`): una riga per coppia cliente-adempimento con `rilevante` (non per anno). Non si cancella mai: togliere la spunta = `rilevante=false`.
+- **Annualità** (`annualita`): ogni adempimento è diviso per anno (linguette in cima alla scheda, rotta `#/adempimento/<codice>/<anno>`).
+- **Colonne scheda** (`colonne_scheda`): definite per adempimento, valgono per tutti gli anni. Tipi: testo, numero, importo, data, si_no, scelta, incaricato (badge col colore dell'utente). Si aggiungono via SQL; il frontend le legge (`js/colonne.js`). Le colonne si costruiscono con l'utente, una alla volta.
+- **Righe scheda** (`righe_scheda`): dati di un cliente in un'annualità, in `dati jsonb` (una chiave per colonna). Si scrivono SOLO con la RPC `aggiorna_riga_scheda` che fa merge delle chiavi cambiate (niente sovrascritture tra utenti). La scheda mostra i clienti rilevanti + quelli con dati in quell'anno.
 - **Registro attività** (`registro_attivita`): scritto solo dai trigger `registra_attivita()`.
 
 ## Stack
@@ -18,7 +21,7 @@ Più utenti, ognuno con il proprio login, lavorano sulla stessa base dati; deve 
 ## Struttura frontend
 - `js/app.js`: auth, menu laterale, router su hash (`#/utenti`, `#/clienti`, `#/adempimento/<codice>`, `#/attivita`, `#/profilo`).
 - `js/griglia.js`: griglia riutilizzabile. **Ogni anagrafica e ogni scheda deve essere filtrabile e ordinabile su ogni colonna**: usare sempre `creaGriglia`.
-- `js/views/`: una pagina per file. Colonne specifiche delle schede: `COLONNE_SPECIFICHE` in `views/scheda.js`.
+- `js/views/`: una pagina per file. Le colonne delle schede NON sono nel codice: vengono da `colonne_scheda` (vedi `js/colonne.js`).
 - Le richieste che possono superare 1000 righe passano da `caricaTutte()` (`js/dati.js`).
 
 ## Convenzioni

@@ -31,6 +31,7 @@ Eseguire in ordine nel **SQL Editor** di Supabase:
 
 1. `0001_schema_iniziale.sql`: profili utente, registro attività, sicurezza
 2. `0002_clienti_e_schede.sql`: clienti, adempimenti (IMU), rilevanza, colori utenti
+3. `0003_annualita_e_colonne.sql`: annualità, colonne configurabili delle schede, dati delle schede
 
 ## Utenti
 
@@ -42,6 +43,31 @@ Gli utenti si creano a mano da Supabase (le registrazioni libere sono disattivat
 
 Il profilo nella tabella `profili` viene creato in automatico. Per **disabilitare** un utente: **Table Editor → profili → `attivo = false`**.
 
+## Schede adempimento: anni e colonne
+
+Ogni scheda è divisa per **anno**: le linguette in alto mostrano le annualità, e con **+ Anno** se ne aggiunge una.
+In ogni anno compaiono i clienti per cui l'adempimento è spuntato in Anagrafica clienti. Clic su una riga per compilarla.
+
+Le colonne di ogni scheda sono definite nella tabella `colonne_scheda` (valgono per tutti gli anni):
+
+```sql
+insert into public.colonne_scheda (adempimento_id, chiave, titolo, tipo, ordine, opzioni)
+select id, 'incaricato', 'Incaricato', 'incaricato', 10, null from public.adempimenti where codice = 'imu';
+```
+
+| tipo | contenuto |
+|---|---|
+| `testo` | testo libero |
+| `numero` | numero |
+| `importo` | importo in euro |
+| `data` | data |
+| `si_no` | casella Sì/No |
+| `scelta` | una voce da un elenco: `opzioni` = `array['Da fare', 'Fatto']` |
+| `incaricato` | un utente, mostrato come badge con il suo colore |
+
+`chiave` (minuscolo, senza spazi) è il nome interno del dato: non va cambiata dopo che sono stati inseriti valori.
+Per nascondere una colonna senza perdere i dati: `attiva = false`.
+
 ## Aggiungere un adempimento
 
 Per ora si fa da SQL Editor, ad esempio:
@@ -49,6 +75,8 @@ Per ora si fa da SQL Editor, ad esempio:
 ```sql
 insert into public.adempimenti (codice, nome, ordine) values ('iva', 'IVA', 20);
 ```
+
+Poi si aggiungono le annualità dalla scheda con **+ Anno** e le colonne come sopra.
 
 `codice` va in minuscolo senza spazi (finisce nell'indirizzo della scheda). La nuova voce compare nel menu e come colonna in Anagrafica clienti.
 

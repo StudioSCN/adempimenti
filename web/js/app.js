@@ -60,7 +60,10 @@ async function caricaMenu() {
 }
 
 function evidenziaMenu(rotta) {
-  laterale.querySelectorAll('a[data-rotta]').forEach((a) => a.classList.toggle('attivo', a.dataset.rotta === rotta));
+  // "adempimento/imu" resta evidenziato anche su "adempimento/imu/2026"
+  laterale.querySelectorAll('a[data-rotta]').forEach((a) => a.classList.toggle(
+    'attivo', rotta === a.dataset.rotta || rotta.startsWith(`${a.dataset.rotta}/`),
+  ));
 }
 
 async function render() {

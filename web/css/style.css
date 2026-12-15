@@ -173,6 +173,33 @@ dialog .modulo { margin-top: 0; }
 .azione-update { background: var(--primario-chiaro); color: var(--primario-scuro); }
 .azione-delete { background: #fdecec; color: var(--pericolo); }
 
+.griglia .destra { text-align: right; font-variant-numeric: tabular-nums; }
+.griglia tr.non-rilevante td { background: #fafafa; }
+.etichetta-tenue {
+  display: inline-block; font-size: .72rem; color: var(--testo-tenue);
+  border: 1px solid var(--bordo); border-radius: 999px; padding: 0 .45rem; margin-left: .35rem;
+}
+
+/* Badge utente (colonne "incaricato") */
+.badge {
+  display: inline-block; font-size: .8rem; font-weight: 500; line-height: 1.5;
+  padding: .05rem .6rem; border-radius: 999px; white-space: nowrap;
+}
+.badge.senza-colore { background: #eef0f3; color: var(--testo); }
+
+/* ---------- Scheda adempimento: linguette degli anni ---------- */
+.linguette { display: flex; align-items: flex-end; gap: .25rem; border-bottom: 1px solid var(--bordo); margin: .5rem 0 1rem; }
+.linguette a {
+  padding: .45rem 1rem; color: var(--testo-tenue); text-decoration: none; font-variant-numeric: tabular-nums;
+  border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; margin-bottom: -1px;
+}
+.linguette a:hover { color: var(--testo); background: #eef1f5; }
+.linguette a.attiva { color: var(--primario); font-weight: 600; background: var(--superficie); border-color: var(--bordo); }
+.linguette button.link { padding: .45rem .75rem; font-size: .9rem; }
+
+.campi-scheda { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
+.campi-scheda label.check { align-self: end; padding-bottom: .55rem; }
+
 /* ---------- Notifiche ---------- */
 #notifiche { position: fixed; right: 1rem; bottom: 1rem; display: flex; flex-direction: column; gap: .5rem; z-index: 10; }
 .notifica {
@@ -189,6 +216,6 @@ dialog .modulo { margin-top: 0; }
   #menu-adempimenti { flex-direction: row; flex-wrap: wrap; }
   .piede { flex-direction: row; justify-content: space-between; }
   main { margin-left: 0; padding: 1rem; }
-  .modulo .riga { grid-template-columns: 1fr; }
+  .modulo .riga, .campi-scheda { grid-template-columns: 1fr; }
   .griglia-scroll { max-height: none; }
 }

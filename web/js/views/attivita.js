@@ -2,6 +2,7 @@ import { supabase } from '../supabase.js';
 import { caricaProfili, caricaTutte, nomeUtente } from '../dati.js';
 import { creaGriglia } from '../griglia.js';
 import { TIPOLOGIE, colore } from '../costanti.js';
+import { testoValore } from '../colonne.js';
 import { esc, formatDataOra, pallino, errore } from '../utils.js';
 
 const LIMITE = 1000;
@@ -10,7 +11,10 @@ const AZIONI = { INSERT: 'Creazione', UPDATE: 'Modifica', DELETE: 'Eliminazione'
 const TIPI = {
   clienti: 'Cliente',
   clienti_adempimenti: 'Rilevanza adempimento',
+  righe_scheda: 'Scheda adempimento',
+  annualita: 'Annualità',
   adempimenti: 'Adempimento',
+  colonne_scheda: 'Colonna scheda',
   profili: 'Utente',
 };
 
@@ -26,6 +30,10 @@ const ETICHETTE = {
   colore: 'Colore',
   ricevi_promemoria: 'Riceve promemoria',
   ordine: 'Ordine',
+  anno: 'Anno',
+  titolo: 'Titolo',
+  tipo: 'Tipo',
+  attiva: 'Attiva',
 };
 
 export async function renderAttivita(vista) {
@@ -36,20 +44,38 @@ export async function renderAttivita(vista) {
     <p class="nota">Ultime ${LIMITE} operazioni. Il registro è scritto dal database e non è modificabile.</p>
     <div id="griglia"><p class="vuoto">Caricamento…</p></div>`;
 
-  const [profili, resClienti, resAdp, resReg] = await Promise.all([
+  const [profili, resClienti, resAdp, resAnni, resColonne, resReg] = await Promise.all([
     caricaProfili(),
     caricaTutte(() => supabase.from('clienti').select('id, codice, denominazione').order('id')),
     supabase.from('adempimenti').select('id, nome'),
+    supabase.from('annualita').select('id, adempimento_id, anno'),
+    supabase.from('colonne_scheda').select('adempimento_id, chiave, titolo, tipo'),
     supabase.from('registro_attivita').select('*').order('eseguito_il', { ascending: false }).limit(LIMITE),
   ]);
-  if (errore(resClienti.error ?? resAdp.error ?? resReg.error, 'Caricamento registro')) return;
+  const err = resClienti.error ?? resAdp.error ?? resAnni.error ?? resColonne.error ?? resReg.error;
+  if (errore(err, 'Caricamento registro')) return;
 
   const clienti = new Map(resClienti.data.map((c) => [c.id, c]));
   const adempimenti = new Map(resAdp.data.map((a) => [a.id, a]));
+  const annualita = new Map(resAnni.data.map((a) => [a.id, a]));
+  const colonne = new Map(resColonne.data.map((c) => [`${c.adempimento_id}.${c.chiave}`, c]));
+
   const nomeCliente = (id) => {
     const c = clienti.get(id);
     return c ? `${c.codice} – ${c.denominazione}` : `cliente #${id}`;
   };
+  const nomeAnnualita = (id) => {
+    const a = annualita.get(id);
+    return a ? `${adempimenti.get(a.adempimento_id)?.nome ?? 'adempimento'} ${a.anno}` : `annualità #${id}`;
+  };
+
+  /** [etichetta, prima, dopo] per una colonna della scheda (chiave dentro "dati"). */
+  function cambioDati(r, chiave) {
+    const adempimentoId = annualita.get((r.dati_dopo ?? r.dati_prima).annualita_id)?.adempimento_id;
+    const def = colonne.get(`${adempimentoId}.${chiave}`) ?? { chiave, titolo: chiave, tipo: 'testo' };
+    const val = (d) => testoValore(def, d?.dati?.[chiave], profili) || '—';
+    return [def.titolo, r.dati_prima ? val(r.dati_prima) : null, val(r.dati_dopo)];
+  }
 
   const formatta = (campo, v) => {
     if (v === null || v === undefined || v === '') return '—';
@@ -66,6 +92,9 @@ export async function renderAttivita(vista) {
       case 'adempimenti': return d.nome;
       case 'clienti_adempimenti': return `${adempimenti.get(d.adempimento_id)?.nome ?? 'adempimento'} · ${nomeCliente(d.cliente_id)}`;
       case 'profili': return d.nome || d.email;
+      case 'righe_scheda': return `${nomeAnnualita(d.annualita_id)} · ${nomeCliente(d.cliente_id)}`;
+      case 'annualita': return `${adempimenti.get(d.adempimento_id)?.nome ?? 'adempimento'} ${d.anno}`;
+      case 'colonne_scheda': return `${adempimenti.get(d.adempimento_id)?.nome ?? 'adempimento'} · ${d.titolo}`;
       default: return `#${r.record_id}`;
     }
   }
@@ -74,10 +103,18 @@ export async function renderAttivita(vista) {
   function modifiche(r) {
     if (r.azione === 'UPDATE') {
       return (r.campi_modificati ?? [])
-        .filter((c) => ETICHETTE[c])
-        .map((c) => [ETICHETTE[c], formatta(c, r.dati_prima[c]), formatta(c, r.dati_dopo[c])]);
+        .filter((c) => ETICHETTE[c] || c.startsWith('dati.'))
+        .map((c) => (c.startsWith('dati.')
+          ? cambioDati(r, c.slice(5))
+          : [ETICHETTE[c], formatta(c, r.dati_prima[c]), formatta(c, r.dati_dopo[c])]));
     }
     const d = r.dati_dopo ?? r.dati_prima ?? {};
+    if (r.tabella === 'righe_scheda') {
+      return Object.keys(d.dati ?? {}).map((k) => {
+        const [etichetta, , dopo] = cambioDati({ ...r, dati_prima: null, dati_dopo: d }, k);
+        return [etichetta, null, dopo];
+      });
+    }
     if (r.tabella === 'clienti') return [['Tipologia', null, formatta('tipologia', d.tipologia)], ['Attivo', null, formatta('attivo', d.attivo)]];
     if (r.tabella === 'clienti_adempimenti') return [['Rilevante', null, formatta('rilevante', d.rilevante)]];
     return [];
