@@ -32,6 +32,7 @@ Eseguire in ordine nel **SQL Editor** di Supabase:
 1. `0001_schema_iniziale.sql`: profili utente, registro attività, sicurezza
 2. `0002_clienti_e_schede.sql`: clienti, adempimenti (IMU), rilevanza, colori utenti
 3. `0003_annualita_e_colonne.sql`: annualità, colonne configurabili delle schede, dati delle schede
+4. `0004_permessi_espliciti.sql`: permessi sulle tabelle per gli utenti loggati
 
 ## Utenti
 

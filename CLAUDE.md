@@ -27,6 +27,7 @@ Più utenti, ognuno con il proprio login, lavorano sulla stessa base dati; deve 
 ## Convenzioni
 - Nomi in italiano (tabelle, colonne, funzioni, variabili, testi UI).
 - Migrazioni numerate in `supabase/migrations/`; mai modificare una migrazione già eseguita, aggiungerne una nuova.
+- Il progetto Supabase NON concede permessi automatici sulle nuove tabelle: ogni nuova tabella/funzione richiede `GRANT` espliciti a `authenticated` (solo quelli necessari, vedi 0004), altrimenti "permission denied".
 - Ogni nuova tabella: RLS con policy basate su `public.utente_attivo()`, trigger `imposta_timbri()` (se ha creato_/modificato_) e trigger `registra_attivita()`. Deve avere una colonna `id`.
 - Nel frontend ogni dato inserito in `innerHTML` passa da `esc()`.
 - Mai la chiave service_role / secret nel frontend.
