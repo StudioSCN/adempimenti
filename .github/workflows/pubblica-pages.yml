@@ -18,17 +18,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 1) Prepara il pacchetto: viene pubblicata solo la cartella web/ (non gli script SQL)
+  prepara:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+
+  # 2) Pubblica in un job separato: quando parte, il pacchetto è già registrato
+  #    (nello stesso job deploy-pages a volte non lo trovava ancora)
   pubblica:
+    needs: prepara
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/configure-pages@v6
-      # Viene pubblicata solo la cartella web/ (non gli script SQL né le Edge Function)
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: web
       - id: deployment
         uses: actions/deploy-pages@v5
