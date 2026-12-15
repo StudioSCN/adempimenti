@@ -36,6 +36,7 @@ Eseguire in ordine nel **SQL Editor** di Supabase:
 5. `0005_rilevanza_per_anno.sql`: rilevanza per anno (`clienti_annualita`), nome utenti modificabile
 6. `0006_elimina_annualita.sql`: permesso di eliminare un anno (con i suoi dati)
 7. `0007_elimina_cliente.sql`: permesso di eliminare un cliente (con i suoi dati)
+8. `0008_colonne_imu.sql`: blocchi di colonne (gruppo, ruolo, riporto al nuovo anno, copia) e colonne della scheda IMU
 
 ## Utenti
 

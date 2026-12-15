@@ -263,3 +263,30 @@ dialog.largo { width: min(760px, 95vw); }
 }
 button.pericolo:not(.link) { background: var(--superficie); color: var(--pericolo); border-color: var(--pericolo); }
 button.pericolo:not(.link):hover { background: var(--pericolo); color: #fff; }
+
+/* ---------- Blocchi di colonne (schede adempimento) ---------- */
+.griglia .riga-gruppi th {
+  background: #c9d3df; color: #1f2937; font-size: .78rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .03em; white-space: nowrap;
+  padding: .35rem .7rem; border-bottom: 1px solid var(--bordo);
+}
+.griglia .inizio-gruppo { border-left: 3px solid #5b6b80; }
+
+/* Fatto / Controllato colorano le celle del blocco; NO IMU ingrigisce la riga (vince su tutto) */
+.griglia tbody tr td.blocco-fatto { background: #ccefd5; }
+.griglia tbody tr td.blocco-controllato { background: #2f8f4e; color: #fff; }
+.griglia tbody tr td.blocco-controllato .etichetta-tenue { color: #fff; }
+.griglia tbody tr.no-adempimento td { background: #c7cdd5; color: #4b5563; }
+
+/* ---------- Modifica nella cella ---------- */
+.griglia td.modificabile { cursor: text; }
+.griglia td.modificabile:hover { box-shadow: inset 0 0 0 2px #93b4f5; }
+.griglia td.in-modifica { padding: .2rem .3rem; box-shadow: inset 0 0 0 2px var(--primario); }
+.griglia td.in-salvataggio { opacity: .55; }
+.editor-cella { min-width: 10rem; padding: .25rem .4rem; font-size: .9rem; color: var(--testo); }
+button.mini {
+  font-size: .72rem; line-height: 1.4; padding: .05rem .5rem; border-radius: 999px; margin-left: .3rem;
+  background: var(--superficie); color: var(--primario-scuro); border: 1px solid var(--primario);
+  text-transform: none; letter-spacing: 0; font-weight: 600; white-space: nowrap;
+}
+button.mini:hover { background: var(--primario-chiaro); }

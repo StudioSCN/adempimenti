@@ -2,7 +2,7 @@ import { supabase } from '../supabase.js';
 import { caricaProfili, caricaTutte, nomeUtente } from '../dati.js';
 import { creaGriglia } from '../griglia.js';
 import { TIPOLOGIE, colore } from '../costanti.js';
-import { testoValore } from '../colonne.js';
+import { testoAnno, testoValore } from '../colonne.js';
 import { esc, formatDataOra, pallino, errore } from '../utils.js';
 
 const LIMITE = 1000;
@@ -50,7 +50,7 @@ export async function renderAttivita(vista) {
     caricaTutte(() => supabase.from('clienti').select('id, codice, denominazione').order('id')),
     supabase.from('adempimenti').select('id, nome'),
     supabase.from('annualita').select('id, adempimento_id, anno'),
-    supabase.from('colonne_scheda').select('adempimento_id, chiave, titolo, tipo'),
+    supabase.from('colonne_scheda').select('adempimento_id, chiave, titolo, tipo, gruppo'),
     supabase.from('registro_attivita').select('*').order('eseguito_il', { ascending: false }).limit(LIMITE),
   ]);
   const err = resClienti.error ?? resAdp.error ?? resAnni.error ?? resColonne.error ?? resReg.error;
@@ -79,10 +79,13 @@ export async function renderAttivita(vista) {
 
   /** [etichetta, prima, dopo] per una colonna della scheda (chiave dentro "dati"). */
   function cambioDati(r, chiave) {
-    const adempimentoId = annualita.get((r.dati_dopo ?? r.dati_prima).annualita_id)?.adempimento_id;
+    const ann = annualita.get((r.dati_dopo ?? r.dati_prima).annualita_id);
+    const adempimentoId = ann?.adempimento_id;
     const def = colonne.get(`${adempimentoId}.${chiave}`) ?? { chiave, titolo: chiave, tipo: 'testo' };
     const val = (d) => testoValore(def, d?.dati?.[chiave], profili) || '—';
-    return [def.titolo, r.dati_prima ? val(r.dati_prima) : null, val(r.dati_dopo)];
+    const titolo = testoAnno(def.titolo, ann?.anno);
+    const etichetta = def.gruppo ? `${testoAnno(def.gruppo, ann?.anno)} · ${titolo}` : titolo;
+    return [etichetta, r.dati_prima ? val(r.dati_prima) : null, val(r.dati_dopo)];
   }
 
   const formatta = (campo, v) => {
