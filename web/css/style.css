@@ -139,10 +139,11 @@ dialog .modulo { margin-top: 0; }
 /* ---------- Griglia ---------- */
 .griglia-info { display: flex; align-items: center; gap: 1rem; font-size: .85rem; color: var(--testo-tenue); margin-bottom: .4rem; }
 .griglia-scroll {
-  overflow: auto; max-height: calc(100vh - 170px);
+  overflow: auto; max-height: calc(100vh - 170px); width: fit-content; max-width: 100%;
   background: var(--superficie); border: 1px solid var(--bordo); border-radius: var(--raggio);
 }
-.griglia { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .92rem; color: var(--testo); }
+/* Le colonne si adattano al contenuto (width: max-content); si possono restringere a mano */
+.griglia { width: max-content; border-collapse: separate; border-spacing: 0; font-size: .92rem; color: var(--testo); }
 .griglia thead { position: sticky; top: 0; z-index: 1; }
 .griglia thead th { background: #dfe5ed; text-align: left; }
 .griglia .intestazioni th {
@@ -153,7 +154,7 @@ dialog .modulo { margin-top: 0; }
 .griglia .intestazioni th.ordinabile:hover { background: #d2dae5; }
 .griglia .intestazioni th.ordinata { color: var(--primario-scuro); }
 .griglia .riga-filtri th { padding: .35rem .5rem; border-bottom: 2px solid #9aa6b5; font-weight: normal; background: #edf1f5; }
-.griglia .riga-filtri input, .griglia .riga-filtri select { padding: .25rem .4rem; font-size: .82rem; min-width: 5.5rem; }
+.griglia .riga-filtri input, .griglia .riga-filtri select { padding: .25rem .4rem; font-size: .82rem; min-width: 0; }
 .griglia td { padding: .5rem .7rem; border-bottom: 1px solid #d5dbe3; vertical-align: top; }
 .griglia tbody tr:nth-child(even) td { background: #f4f6f9; }
 .griglia tbody tr:last-child td { border-bottom: 0; }
@@ -231,3 +232,17 @@ dialog .modulo { margin-top: 0; }
   .modulo .riga, .campi-scheda { grid-template-columns: 1fr; }
   .griglia-scroll { max-height: none; }
 }
+
+/* ---------- Larghezza colonne ---------- */
+.griglia .intestazioni th { position: relative; }
+.griglia .maniglia {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 7px;
+  cursor: col-resize; touch-action: none;
+}
+.griglia .intestazioni th:hover .maniglia,
+.griglia thead.ridimensiona .maniglia { border-right: 3px solid #9aa6b5; }
+.griglia .maniglia:hover { border-right-color: var(--primario) !important; }
+.griglia thead.ridimensiona, .griglia thead.ridimensiona * { cursor: col-resize !important; user-select: none; }
+.griglia .intestazioni th[style] { overflow: hidden; text-overflow: ellipsis; }
+.griglia td.tagliata { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.griglia td.dettaglio { white-space: normal; min-width: 18rem; }

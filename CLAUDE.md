@@ -20,7 +20,7 @@ Più utenti, ognuno con il proprio login, lavorano sulla stessa base dati; deve 
 
 ## Struttura frontend
 - `js/app.js`: auth, menu laterale, router su hash (`#/utenti`, `#/clienti`, `#/adempimento/<codice>`, `#/attivita`, `#/profilo`).
-- `js/griglia.js`: griglia riutilizzabile. **Ogni anagrafica e ogni scheda deve essere filtrabile e ordinabile su ogni colonna**: usare sempre `creaGriglia`. Le colonne si riordinano col drag&drop sulle intestazioni; l'ordine è personale (localStorage, per utente e id griglia).
+- `js/griglia.js`: griglia riutilizzabile. **Ogni anagrafica e ogni scheda deve essere filtrabile e ordinabile su ogni colonna**: usare sempre `creaGriglia`. Le colonne si adattano al contenuto; si riordinano col drag&drop sulle intestazioni e si ridimensionano dal bordo destro (doppio clic = adatta al contenuto). Ordine e larghezze sono personali (localStorage, per utente e id griglia).
 - Le schede adempimento mostrano del cliente solo Codice e Denominazione, poi le colonne di `colonne_scheda`.
 - `js/views/`: una pagina per file. Le colonne delle schede NON sono nel codice: vengono da `colonne_scheda` (vedi `js/colonne.js`).
 - Le richieste che possono superare 1000 righe passano da `caricaTutte()` (`js/dati.js`).

@@ -14,8 +14,9 @@
 //   filtrabile / ordinabile   false per disattivare
 //
 // Filtri e ordinamento restano memorizzati (per id griglia) finché la pagina è aperta.
-// L'ordine delle colonne si cambia trascinando le intestazioni (drag&drop) ed è
-// personale: resta salvato nel browser, per utente e per id griglia.
+// L'ordine delle colonne si cambia trascinando le intestazioni (drag&drop), la
+// larghezza trascinando il bordo destro (doppio clic: adatta al contenuto). Sono
+// preferenze personali: restano salvate nel browser, per utente e per id griglia.
 
 import { esc } from './utils.js';
 
@@ -29,16 +30,21 @@ let utenteCorrente = 'anonimo';
 /** Da chiamare dopo il login: l'ordine delle colonne è salvato per utente. */
 export function impostaUtenteGriglia(id) { utenteCorrente = id ?? 'anonimo'; }
 
-const chiaveOrdineColonne = (id) => `griglia:${utenteCorrente}:${id}:colonne`;
-function leggiOrdineColonne(id) {
-  try { return JSON.parse(localStorage.getItem(chiaveOrdineColonne(id))) ?? null; } catch { return null; }
+// Preferenze personali della griglia nel browser: 'colonne' (ordine) e 'larghezze'
+const chiavePreferenza = (id, tipo) => `griglia:${utenteCorrente}:${id}:${tipo}`;
+function leggiPreferenza(id, tipo) {
+  try { return JSON.parse(localStorage.getItem(chiavePreferenza(id, tipo))) ?? null; } catch { return null; }
 }
-function salvaOrdineColonne(id, ordine) {
+function salvaPreferenza(id, tipo, valore) {
   try {
-    if (ordine) localStorage.setItem(chiaveOrdineColonne(id), JSON.stringify(ordine));
-    else localStorage.removeItem(chiaveOrdineColonne(id));
-  } catch { /* archivio del browser non disponibile: l'ordine vale finché la pagina è aperta */ }
+    if (valore) localStorage.setItem(chiavePreferenza(id, tipo), JSON.stringify(valore));
+    else localStorage.removeItem(chiavePreferenza(id, tipo));
+  } catch { /* archivio del browser non disponibile: vale finché la pagina è aperta */ }
 }
+const leggiOrdineColonne = (id) => leggiPreferenza(id, 'colonne');
+const salvaOrdineColonne = (id, ordine) => salvaPreferenza(id, 'colonne', ordine);
+
+const LARGHEZZA_MINIMA = 40; // px
 
 /** Applica un ordine salvato (elenco di id); le colonne non presenti restano in fondo. */
 function ordinaColonne(colonne, ordine) {
@@ -65,6 +71,10 @@ export function creaGriglia(contenitore, opzioni) {
   const stato = statiSalvati.get(id);
 
   let colonne = ordinaColonne(colonneDefinite, leggiOrdineColonne(id));
+  // Larghezze impostate a mano (px); le colonne senza larghezza si adattano al contenuto
+  let larghezze = leggiPreferenza(id, 'larghezze') ?? {};
+  const stileLarghezza = (c) => (larghezze[c.id]
+    ? ` style="width:${larghezze[c.id]}px;min-width:${larghezze[c.id]}px;max-width:${larghezze[c.id]}px"` : '');
   let righe = [];
   let perChiave = new Map();
 
@@ -106,7 +116,7 @@ export function creaGriglia(contenitore, opzioni) {
     <div class="griglia-info">
       <span class="conteggio"></span>
       <button type="button" class="link azzera" hidden>Azzera filtri</button>
-      <button type="button" class="link ripristina-colonne" hidden>Ripristina ordine colonne</button>
+      <button type="button" class="link ripristina-colonne" hidden title="Ordine e larghezza originali">Ripristina colonne</button>
     </div>
     <div class="griglia-scroll">
       <table class="griglia">
@@ -124,14 +134,14 @@ export function creaGriglia(contenitore, opzioni) {
   function disegnaIntestazioni() {
     thead.innerHTML = `
       <tr class="intestazioni">
-        ${colonne.map((c) => `<th data-col="${esc(c.id)}" draggable="true"
+        ${colonne.map((c) => `<th data-col="${esc(c.id)}" draggable="true"${stileLarghezza(c)}
              class="${c.ordinabile === false ? '' : 'ordinabile'} ${c.classe ?? ''}"
-             title="${c.ordinabile === false ? '' : 'Clic per ordinare · '}Trascina per spostare la colonna">${esc(c.titolo)}<span class="freccia"></span></th>`).join('')}
+             title="${c.ordinabile === false ? '' : 'Clic per ordinare · '}Trascina per spostare la colonna">${esc(c.titolo)}<span class="freccia"></span><span class="maniglia" title="Trascina per cambiare la larghezza · doppio clic per adattarla al contenuto"></span></th>`).join('')}
       </tr>
       <tr class="riga-filtri">
-        ${colonne.map((c) => `<th class="${c.classe ?? ''}">${controlloFiltro(c)}</th>`).join('')}
+        ${colonne.map((c) => `<th data-col="${esc(c.id)}" class="${c.classe ?? ''}"${stileLarghezza(c)}>${controlloFiltro(c)}</th>`).join('')}
       </tr>`;
-    ripristina.hidden = !leggiOrdineColonne(id);
+    ripristina.hidden = !leggiOrdineColonne(id) && !Object.keys(larghezze).length;
   }
 
   function passa(r) {
@@ -175,7 +185,9 @@ export function creaGriglia(contenitore, opzioni) {
     tbody.innerHTML = visibili.length
       ? visibili.map((r) => `
           <tr data-chiave="${esc(chiaveRiga(r))}" class="${onClickRiga ? 'cliccabile' : ''} ${classeRiga ? classeRiga(r) : ''}">
-            ${colonne.map((col) => `<td class="${col.classe ?? ''}">${cella(col, r)}</td>`).join('')}
+            ${colonne.map((col) => (larghezze[col.id]
+              ? `<td class="tagliata ${col.classe ?? ''}"${stileLarghezza(col)} title="${esc(testo(col, r))}">${cella(col, r)}</td>`
+              : `<td class="${col.classe ?? ''}">${cella(col, r)}</td>`)).join('')}
           </tr>`).join('')
       : `<tr><td colspan="${colonne.length}" class="vuoto">${righe.length ? 'Nessun risultato con i filtri impostati.' : esc(testoVuoto)}</td></tr>`;
 
@@ -184,7 +196,7 @@ export function creaGriglia(contenitore, opzioni) {
       : `${visibili.length} di ${righe.length} righe`;
     azzera.hidden = !Object.values(stato.filtri).some(Boolean);
 
-    thead.querySelectorAll('th[data-col]').forEach((th) => {
+    thead.querySelectorAll('.intestazioni th[data-col]').forEach((th) => {
       const attiva = stato.ordina?.col === th.dataset.col;
       th.classList.toggle('ordinata', attiva);
       th.querySelector('.freccia').textContent = attiva ? (stato.ordina.dir === 'desc' ? ' ▼' : ' ▲') : '';
@@ -196,7 +208,7 @@ export function creaGriglia(contenitore, opzioni) {
   // Ordinamento: clic ciclico crescente -> decrescente -> nessuno
   thead.addEventListener('click', (e) => {
     const th = e.target.closest('.intestazioni th.ordinabile');
-    if (!th) return;
+    if (!th || e.target.closest('.maniglia')) return;
     const col = th.dataset.col;
     if (stato.ordina?.col !== col) stato.ordina = { col, dir: 'asc' };
     else if (stato.ordina.dir === 'asc') stato.ordina = { col, dir: 'desc' };
@@ -227,7 +239,8 @@ export function creaGriglia(contenitore, opzioni) {
   };
 
   thead.addEventListener('dragstart', (e) => {
-    const th = e.target.closest?.('th[data-col]');
+    const th = e.target.closest?.('.intestazioni th[data-col]');
+    if (ridimensiona) { e.preventDefault(); return; } // si sta cambiando la larghezza
     if (!th) return;
     trascinata = th.dataset.col;
     e.dataTransfer.effectAllowed = 'move';
@@ -236,7 +249,7 @@ export function creaGriglia(contenitore, opzioni) {
   });
 
   thead.addEventListener('dragover', (e) => {
-    const th = e.target.closest('th[data-col]');
+    const th = e.target.closest('.intestazioni th[data-col]');
     if (!trascinata || !th) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
@@ -249,7 +262,7 @@ export function creaGriglia(contenitore, opzioni) {
   });
 
   thead.addEventListener('drop', (e) => {
-    const th = e.target.closest('th[data-col]');
+    const th = e.target.closest('.intestazioni th[data-col]');
     if (!trascinata || !th) return;
     e.preventDefault();
     const bersaglio = th.dataset.col;
@@ -269,8 +282,70 @@ export function creaGriglia(contenitore, opzioni) {
     thead.querySelectorAll('.trascinata').forEach((th) => th.classList.remove('trascinata'));
   });
 
+  // ---------- Larghezza colonne: maniglia sul bordo destro dell'intestazione ----------
+  let ridimensiona = null; // { col, indice, x0, w0 }
+
+  function applicaLarghezza(indice, px) {
+    const stile = (el) => {
+      el.style.width = `${px}px`;
+      el.style.minWidth = `${px}px`;
+      el.style.maxWidth = `${px}px`;
+    };
+    thead.querySelectorAll('tr').forEach((tr) => tr.cells[indice] && stile(tr.cells[indice]));
+    for (const tr of tbody.rows) {
+      if (tr.cells.length !== colonne.length) continue; // riga "nessun risultato"
+      stile(tr.cells[indice]);
+      tr.cells[indice].classList.add('tagliata');
+    }
+  }
+
+  thead.addEventListener('pointerdown', (e) => {
+    const maniglia = e.target.closest('.maniglia');
+    if (!maniglia || e.button !== 0) return;
+    e.preventDefault();
+    const th = maniglia.closest('th');
+    ridimensiona = {
+      col: th.dataset.col,
+      indice: colonne.findIndex((c) => c.id === th.dataset.col),
+      x0: e.clientX,
+      w0: th.getBoundingClientRect().width,
+    };
+    maniglia.setPointerCapture(e.pointerId);
+    thead.classList.add('ridimensiona');
+  });
+
+  thead.addEventListener('pointermove', (e) => {
+    if (!ridimensiona) return;
+    const px = Math.max(LARGHEZZA_MINIMA, Math.round(ridimensiona.w0 + e.clientX - ridimensiona.x0));
+    larghezze[ridimensiona.col] = px;
+    applicaLarghezza(ridimensiona.indice, px);
+  });
+
+  const fineRidimensiona = () => {
+    if (!ridimensiona) return;
+    ridimensiona = null;
+    thead.classList.remove('ridimensiona');
+    salvaPreferenza(id, 'larghezze', Object.keys(larghezze).length ? larghezze : null);
+    ripristina.hidden = false;
+    disegnaCorpo(); // aggiorna i suggerimenti col testo completo delle celle tagliate
+  };
+  thead.addEventListener('pointerup', fineRidimensiona);
+  thead.addEventListener('pointercancel', fineRidimensiona);
+
+  // Doppio clic sulla maniglia: la colonna torna ad adattarsi al contenuto
+  thead.addEventListener('dblclick', (e) => {
+    const maniglia = e.target.closest('.maniglia');
+    if (!maniglia) return;
+    delete larghezze[maniglia.closest('th').dataset.col];
+    salvaPreferenza(id, 'larghezze', Object.keys(larghezze).length ? larghezze : null);
+    disegnaIntestazioni();
+    disegnaCorpo();
+  });
+
   ripristina.addEventListener('click', () => {
     salvaOrdineColonne(id, null);
+    salvaPreferenza(id, 'larghezze', null);
+    larghezze = {};
     colonne = [...colonneDefinite];
     disegnaIntestazioni();
     disegnaCorpo();
