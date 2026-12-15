@@ -37,6 +37,7 @@ Eseguire in ordine nel **SQL Editor** di Supabase:
 6. `0006_elimina_annualita.sql`: permesso di eliminare un anno (con i suoi dati)
 7. `0007_elimina_cliente.sql`: permesso di eliminare un cliente (con i suoi dati)
 8. `0008_colonne_imu.sql`: blocchi di colonne (gruppo, ruolo, riporto al nuovo anno, copia) e colonne della scheda IMU
+9. `0009_titoli_dichiarazione_imu.sql`: titoli delle colonne della dichiarazione IMU
 
 ## Utenti
 
