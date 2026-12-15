@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adempimenti SC&amp;N</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="testata">
+    <h1>Adempimenti <span>SC&amp;N</span></h1>
+    <nav id="nav" hidden>
+      <a href="#/adempimenti" data-rotta="adempimenti">Adempimenti</a>
+      <a href="#/attivita" data-rotta="attivita">Registro attività</a>
+      <a href="#/profilo" data-rotta="profilo" id="utente-corrente" class="utente"></a>
+      <button type="button" id="esci" class="secondario">Esci</button>
+    </nav>
+  </header>
+
+  <main id="app">
+    <p class="vuoto">Caricamento…</p>
+  </main>
+
+  <div id="notifiche" aria-live="polite"></div>
+</body>
+</html>

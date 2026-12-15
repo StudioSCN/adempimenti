@@ -1,0 +1,14 @@
+# Segreti e configurazioni locali
+.env
+.env.*
+supabase/.temp/
+supabase/.branches/
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# Eventuali dipendenze future
+node_modules/
