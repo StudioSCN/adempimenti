@@ -1,24 +1,20 @@
 // Scheda di un adempimento per un anno: #/adempimento/<codice>/<anno>
-// Righe: i clienti per cui l'adempimento è rilevante (+ quelli che hanno
-// già dati in quell'anno anche se nel frattempo non è più rilevante).
-// Colonne: anagrafica cliente + colonne configurate in colonne_scheda.
+// Righe: i clienti per cui l'adempimento è rilevante in quell'anno (+ quelli
+// che hanno già dati in quell'anno anche se nel frattempo è stato tolto).
+// Colonne: codice e denominazione del cliente + colonne configurate in colonne_scheda.
 
 import { supabase } from '../supabase.js';
 import { caricaProfili, caricaTutte, nomeUtente } from '../dati.js';
 import { creaGriglia } from '../griglia.js';
 import { colonnaGriglia, campoModulo, leggiCampo, uguali } from '../colonne.js';
-import { TIPOLOGIE, OPZIONI_TIPOLOGIA } from '../costanti.js';
 import { esc, formatDataOra, notifica, errore } from '../utils.js';
 
-const COLONNE_CLIENTE = [
+const COLONNE_CLIENTE = (anno) => [
   { id: 'codice', titolo: 'Codice cliente' },
   {
     id: 'denominazione', titolo: 'Denominazione',
-    html: (r) => `${esc(r.denominazione)}${r.rilevante ? '' : ' <span class="etichetta-tenue" title="Ha dati in questo anno ma l\'adempimento non è più spuntato in anagrafica">non più rilevante</span>'}`,
+    html: (r) => `${esc(r.denominazione)}${r.rilevante ? '' : ` <span class="etichetta-tenue" title="Ha dati in questo anno ma l'adempimento non è spuntato in Anagrafica clienti per il ${anno}">non rilevante nel ${anno}</span>`}`,
   },
-  { id: 'gruppo', titolo: 'Gruppo di riferimento' },
-  { id: 'tipologia', titolo: 'Tipologia', tipo: 'scelta', opzioni: OPZIONI_TIPOLOGIA, testo: (r) => TIPOLOGIE[r.tipologia] },
-  { id: 'attivo', titolo: 'Cliente attivo', tipo: 'booleano', classe: 'centro' },
 ];
 
 export async function renderScheda(vista, { percorso }) {
@@ -54,9 +50,9 @@ export async function renderScheda(vista, { percorso }) {
 
   vista.innerHTML = `
     <header class="intestazione-pagina">
-      <h2>${esc(adempimento.nome)}${annualita ? ` <span class="tenue">${annualita.anno}</span>` : ''}</h2>
+      <h2>${esc(adempimento.nome)}${annualita ? ` <span class="anno-titolo">${annualita.anno}</span>` : ''}</h2>
     </header>
-    <nav class="linguette">
+    <nav class="linguette" aria-label="Anno">
       ${anni.map((a) => `<a href="#/adempimento/${esc(adempimento.codice)}/${a.anno}" class="${a.id === annualita?.id ? 'attiva' : ''}">${a.anno}</a>`).join('')}
       <button type="button" class="link" id="nuovo-anno">+ Anno</button>
     </nav>
@@ -101,9 +97,9 @@ export async function renderScheda(vista, { percorso }) {
   vista.querySelector('#griglia').innerHTML = '<p class="vuoto">Caricamento…</p>';
 
   const [resRil, resRighe, resClienti] = await Promise.all([
-    caricaTutte(() => supabase.from('clienti_adempimenti')
+    caricaTutte(() => supabase.from('clienti_annualita')
       .select('cliente_id')
-      .eq('adempimento_id', adempimento.id)
+      .eq('annualita_id', annualita.id)
       .eq('rilevante', true)
       .order('id')),
     caricaTutte(() => supabase.from('righe_scheda')
@@ -111,7 +107,7 @@ export async function renderScheda(vista, { percorso }) {
       .eq('annualita_id', annualita.id)
       .order('id')),
     caricaTutte(() => supabase.from('clienti')
-      .select('id, codice, denominazione, gruppo, tipologia, attivo')
+      .select('id, codice, denominazione, attivo')
       .order('id')),
   ]);
   if (errore(resRil.error ?? resRighe.error ?? resClienti.error, 'Caricamento scheda')) return;
@@ -136,9 +132,9 @@ export async function renderScheda(vista, { percorso }) {
     // Filtri e ordinamento condivisi fra gli anni della stessa scheda
     id: `scheda_${adempimento.codice}`,
     ordinamentoIniziale: { col: 'codice', dir: 'asc' },
-    testoVuoto: `Nessun cliente ha ${adempimento.nome} come adempimento rilevante (si spunta in Anagrafica clienti).`,
+    testoVuoto: `Nessun cliente ha ${adempimento.nome} rilevante nel ${annualita.anno}: si spunta in Anagrafica clienti, anno ${annualita.anno}.`,
     classeRiga: (r) => [r.attivo ? '' : 'disattivo', r.rilevante ? '' : 'non-rilevante'].join(' '),
-    colonne: [...COLONNE_CLIENTE, ...definizioni.map((d) => colonnaGriglia(d, profili))],
+    colonne: [...COLONNE_CLIENTE(annualita.anno), ...definizioni.map((d) => colonnaGriglia(d, profili))],
     onClickRiga: (r) => apriDialog(r),
   });
   griglia.aggiorna(righe);

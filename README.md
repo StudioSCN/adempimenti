@@ -3,8 +3,8 @@
 Webapp interna dello studio per gestire gli adempimenti dei clienti.
 
 - **Anagrafica utenti**: tutti gli utenti registrati, ciascuno con un colore.
-- **Anagrafica clienti**: dati anagrafici e, per ogni adempimento, se è rilevante per il cliente.
-- **Schede adempimento** (per ora: IMU): i clienti per cui l'adempimento è rilevante.
+- **Anagrafica clienti**: dati anagrafici e, per ogni adempimento, se è rilevante per il cliente nell'anno selezionato (la rilevanza può cambiare di anno in anno; un anno nuovo la copia dal precedente).
+- **Schede adempimento** (per ora: IMU): divise per anno, con i clienti per cui l'adempimento è rilevante in quell'anno.
 - Tutte le tabelle sono **filtrabili e ordinabili su ogni colonna**.
 - **Registro attività**: ogni creazione e modifica è registrata con autore, data e ora, valori prima e dopo.
 
@@ -33,6 +33,7 @@ Eseguire in ordine nel **SQL Editor** di Supabase:
 2. `0002_clienti_e_schede.sql`: clienti, adempimenti (IMU), rilevanza, colori utenti
 3. `0003_annualita_e_colonne.sql`: annualità, colonne configurabili delle schede, dati delle schede
 4. `0004_permessi_espliciti.sql`: permessi sulle tabelle per gli utenti loggati
+5. `0005_rilevanza_per_anno.sql`: rilevanza per anno (`clienti_annualita`), nome utenti modificabile
 
 ## Utenti
 

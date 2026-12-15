@@ -14,6 +14,8 @@
 //   filtrabile / ordinabile   false per disattivare
 //
 // Filtri e ordinamento restano memorizzati (per id griglia) finché la pagina è aperta.
+// L'ordine delle colonne si cambia trascinando le intestazioni (drag&drop) ed è
+// personale: resta salvato nel browser, per utente e per id griglia.
 
 import { esc } from './utils.js';
 
@@ -23,10 +25,35 @@ const VUOTO = '__vuoto__';
 
 const vuoto = (v) => v === null || v === undefined || v === '';
 
+let utenteCorrente = 'anonimo';
+/** Da chiamare dopo il login: l'ordine delle colonne è salvato per utente. */
+export function impostaUtenteGriglia(id) { utenteCorrente = id ?? 'anonimo'; }
+
+const chiaveOrdineColonne = (id) => `griglia:${utenteCorrente}:${id}:colonne`;
+function leggiOrdineColonne(id) {
+  try { return JSON.parse(localStorage.getItem(chiaveOrdineColonne(id))) ?? null; } catch { return null; }
+}
+function salvaOrdineColonne(id, ordine) {
+  try {
+    if (ordine) localStorage.setItem(chiaveOrdineColonne(id), JSON.stringify(ordine));
+    else localStorage.removeItem(chiaveOrdineColonne(id));
+  } catch { /* archivio del browser non disponibile: l'ordine vale finché la pagina è aperta */ }
+}
+
+/** Applica un ordine salvato (elenco di id); le colonne non presenti restano in fondo. */
+function ordinaColonne(colonne, ordine) {
+  if (!Array.isArray(ordine)) return [...colonne];
+  const pos = new Map(ordine.map((id, i) => [id, i]));
+  return colonne
+    .map((c, i) => ({ c, chiave: pos.get(c.id) ?? ordine.length + i }))
+    .sort((a, b) => a.chiave - b.chiave)
+    .map((x) => x.c);
+}
+
 export function creaGriglia(contenitore, opzioni) {
   const {
     id,
-    colonne,
+    colonne: colonneDefinite,
     chiaveRiga = (r) => r.id,
     onClickRiga = null,
     classeRiga = null,
@@ -37,6 +64,7 @@ export function creaGriglia(contenitore, opzioni) {
   if (!statiSalvati.has(id)) statiSalvati.set(id, { ordina: ordinamentoIniziale, filtri: {} });
   const stato = statiSalvati.get(id);
 
+  let colonne = ordinaColonne(colonneDefinite, leggiOrdineColonne(id));
   let righe = [];
   let perChiave = new Map();
 
@@ -78,26 +106,33 @@ export function creaGriglia(contenitore, opzioni) {
     <div class="griglia-info">
       <span class="conteggio"></span>
       <button type="button" class="link azzera" hidden>Azzera filtri</button>
+      <button type="button" class="link ripristina-colonne" hidden>Ripristina ordine colonne</button>
     </div>
     <div class="griglia-scroll">
       <table class="griglia">
-        <thead>
-          <tr class="intestazioni">
-            ${colonne.map((c) => `<th data-col="${esc(c.id)}" class="${c.ordinabile === false ? '' : 'ordinabile'} ${c.classe ?? ''}"
-                 ${c.ordinabile === false ? '' : 'title="Clic per ordinare"'}>
-                 ${esc(c.titolo)}<span class="freccia"></span></th>`).join('')}
-          </tr>
-          <tr class="riga-filtri">
-            ${colonne.map((c) => `<th class="${c.classe ?? ''}">${controlloFiltro(c)}</th>`).join('')}
-          </tr>
-        </thead>
+        <thead></thead>
         <tbody></tbody>
       </table>
     </div>`;
 
+  const thead = contenitore.querySelector('thead');
   const tbody = contenitore.querySelector('tbody');
   const conteggio = contenitore.querySelector('.conteggio');
   const azzera = contenitore.querySelector('.azzera');
+  const ripristina = contenitore.querySelector('.ripristina-colonne');
+
+  function disegnaIntestazioni() {
+    thead.innerHTML = `
+      <tr class="intestazioni">
+        ${colonne.map((c) => `<th data-col="${esc(c.id)}" draggable="true"
+             class="${c.ordinabile === false ? '' : 'ordinabile'} ${c.classe ?? ''}"
+             title="${c.ordinabile === false ? '' : 'Clic per ordinare · '}Trascina per spostare la colonna">${esc(c.titolo)}<span class="freccia"></span></th>`).join('')}
+      </tr>
+      <tr class="riga-filtri">
+        ${colonne.map((c) => `<th class="${c.classe ?? ''}">${controlloFiltro(c)}</th>`).join('')}
+      </tr>`;
+    ripristina.hidden = !leggiOrdineColonne(id);
+  }
 
   function passa(r) {
     for (const c of colonne) {
@@ -149,16 +184,18 @@ export function creaGriglia(contenitore, opzioni) {
       : `${visibili.length} di ${righe.length} righe`;
     azzera.hidden = !Object.values(stato.filtri).some(Boolean);
 
-    contenitore.querySelectorAll('th[data-col]').forEach((th) => {
+    thead.querySelectorAll('th[data-col]').forEach((th) => {
       const attiva = stato.ordina?.col === th.dataset.col;
       th.classList.toggle('ordinata', attiva);
       th.querySelector('.freccia').textContent = attiva ? (stato.ordina.dir === 'desc' ? ' ▼' : ' ▲') : '';
     });
   }
 
+  disegnaIntestazioni();
+
   // Ordinamento: clic ciclico crescente -> decrescente -> nessuno
-  contenitore.querySelector('.intestazioni').addEventListener('click', (e) => {
-    const th = e.target.closest('th.ordinabile');
+  thead.addEventListener('click', (e) => {
+    const th = e.target.closest('.intestazioni th.ordinabile');
     if (!th) return;
     const col = th.dataset.col;
     if (stato.ordina?.col !== col) stato.ordina = { col, dir: 'asc' };
@@ -167,7 +204,7 @@ export function creaGriglia(contenitore, opzioni) {
     disegnaCorpo();
   });
 
-  contenitore.querySelector('.riga-filtri').addEventListener('input', (e) => {
+  thead.addEventListener('input', (e) => {
     const campo = e.target.closest('[data-filtro]');
     if (!campo) return;
     stato.filtri[campo.dataset.filtro] = campo.value;
@@ -176,7 +213,66 @@ export function creaGriglia(contenitore, opzioni) {
 
   azzera.addEventListener('click', () => {
     stato.filtri = {};
-    contenitore.querySelectorAll('[data-filtro]').forEach((el) => { el.value = ''; });
+    thead.querySelectorAll('[data-filtro]').forEach((el) => { el.value = ''; });
+    disegnaCorpo();
+  });
+
+  // ---------- Spostamento colonne: drag&drop sulle intestazioni ----------
+  let trascinata = null;
+  const pulisciSegni = () => thead.querySelectorAll('.cade-prima, .cade-dopo')
+    .forEach((th) => th.classList.remove('cade-prima', 'cade-dopo'));
+  const oltreMeta = (th, e) => {
+    const r = th.getBoundingClientRect();
+    return e.clientX > r.left + r.width / 2;
+  };
+
+  thead.addEventListener('dragstart', (e) => {
+    const th = e.target.closest?.('th[data-col]');
+    if (!th) return;
+    trascinata = th.dataset.col;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', trascinata);
+    th.classList.add('trascinata');
+  });
+
+  thead.addEventListener('dragover', (e) => {
+    const th = e.target.closest('th[data-col]');
+    if (!trascinata || !th) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    pulisciSegni();
+    if (th.dataset.col !== trascinata) th.classList.add(oltreMeta(th, e) ? 'cade-dopo' : 'cade-prima');
+  });
+
+  thead.addEventListener('dragleave', (e) => {
+    if (!thead.contains(e.relatedTarget)) pulisciSegni();
+  });
+
+  thead.addEventListener('drop', (e) => {
+    const th = e.target.closest('th[data-col]');
+    if (!trascinata || !th) return;
+    e.preventDefault();
+    const bersaglio = th.dataset.col;
+    if (bersaglio === trascinata) return;
+    const mossa = colonne.find((c) => c.id === trascinata);
+    const resto = colonne.filter((c) => c.id !== trascinata);
+    resto.splice(resto.findIndex((c) => c.id === bersaglio) + (oltreMeta(th, e) ? 1 : 0), 0, mossa);
+    colonne = resto;
+    salvaOrdineColonne(id, colonne.map((c) => c.id));
+    disegnaIntestazioni();
+    disegnaCorpo();
+  });
+
+  thead.addEventListener('dragend', () => {
+    trascinata = null;
+    pulisciSegni();
+    thead.querySelectorAll('.trascinata').forEach((th) => th.classList.remove('trascinata'));
+  });
+
+  ripristina.addEventListener('click', () => {
+    salvaOrdineColonne(id, null);
+    colonne = [...colonneDefinite];
+    disegnaIntestazioni();
     disegnaCorpo();
   });
 

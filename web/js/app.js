@@ -1,6 +1,7 @@
 import { supabase, configurato, tipoLinkIniziale } from './supabase.js';
 import { caricaAdempimenti, caricaProfili } from './dati.js';
 import { esc, pallino } from './utils.js';
+import { impostaUtenteGriglia } from './griglia.js';
 import { renderLogin, renderImpostaPassword } from './views/login.js';
 import { renderUtenti } from './views/utenti.js';
 import { renderClienti } from './views/clienti.js';
@@ -11,7 +12,7 @@ import { renderProfilo } from './views/profilo.js';
 // Rotte: #/<prima parte>/<altre parti>?parametri
 const ROTTE = {
   utenti: renderUtenti,
-  clienti: renderClienti,
+  clienti: renderClienti,      // #/clienti/<anno>
   adempimento: renderScheda,  // #/adempimento/<codice>
   attivita: renderAttivita,
   profilo: renderProfilo,
@@ -103,6 +104,7 @@ if (!configurato) {
 } else {
   supabase.auth.onAuthStateChange((evento, s) => {
     sessione = s;
+    impostaUtenteGriglia(s?.user?.id);
     if (evento === 'PASSWORD_RECOVERY') devePassword = true;
 
     // Ridisegno solo se cambia l'utente (Supabase può riemettere SIGNED_IN

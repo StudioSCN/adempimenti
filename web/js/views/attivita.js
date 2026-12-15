@@ -10,7 +10,8 @@ const LIMITE = 1000;
 const AZIONI = { INSERT: 'Creazione', UPDATE: 'Modifica', DELETE: 'Eliminazione' };
 const TIPI = {
   clienti: 'Cliente',
-  clienti_adempimenti: 'Rilevanza adempimento',
+  clienti_annualita: 'Rilevanza adempimento',
+  clienti_adempimenti: 'Rilevanza (tutti gli anni, non più usata)',
   righe_scheda: 'Scheda adempimento',
   annualita: 'Annualità',
   adempimenti: 'Adempimento',
@@ -90,6 +91,7 @@ export async function renderAttivita(vista) {
     switch (r.tabella) {
       case 'clienti': return `${d.codice} – ${d.denominazione}`;
       case 'adempimenti': return d.nome;
+      case 'clienti_annualita': return `${nomeAnnualita(d.annualita_id)} · ${nomeCliente(d.cliente_id)}`;
       case 'clienti_adempimenti': return `${adempimenti.get(d.adempimento_id)?.nome ?? 'adempimento'} · ${nomeCliente(d.cliente_id)}`;
       case 'profili': return d.nome || d.email;
       case 'righe_scheda': return `${nomeAnnualita(d.annualita_id)} · ${nomeCliente(d.cliente_id)}`;
@@ -116,7 +118,7 @@ export async function renderAttivita(vista) {
       });
     }
     if (r.tabella === 'clienti') return [['Tipologia', null, formatta('tipologia', d.tipologia)], ['Attivo', null, formatta('attivo', d.attivo)]];
-    if (r.tabella === 'clienti_adempimenti') return [['Rilevante', null, formatta('rilevante', d.rilevante)]];
+    if (r.tabella === 'clienti_adempimenti' || r.tabella === 'clienti_annualita') return [['Rilevante', null, formatta('rilevante', d.rilevante)]];
     return [];
   }
 

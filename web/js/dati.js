@@ -45,13 +45,23 @@ export async function caricaAdempimenti() {
   return data;
 }
 
-/** Segna se un adempimento è rilevante per un cliente. Restituisce true se riuscito. */
-export async function impostaRilevanza(clienteId, adempimentoId, rilevante) {
+/** Tutte le annualità di tutti gli adempimenti, ordinate per anno. */
+export async function caricaAnnualita() {
+  const { data, error } = await supabase
+    .from('annualita')
+    .select('id, adempimento_id, anno')
+    .order('anno');
+  if (errore(error, 'Caricamento annualità')) return [];
+  return data;
+}
+
+/** Segna se un adempimento è rilevante per un cliente in un'annualità. Restituisce true se riuscito. */
+export async function impostaRilevanza(annualitaId, clienteId, rilevante) {
   const { error } = await supabase
-    .from('clienti_adempimenti')
+    .from('clienti_annualita')
     .upsert(
-      { cliente_id: clienteId, adempimento_id: adempimentoId, rilevante },
-      { onConflict: 'cliente_id,adempimento_id' },
+      { annualita_id: annualitaId, cliente_id: clienteId, rilevante },
+      { onConflict: 'annualita_id,cliente_id' },
     );
   return !errore(error, 'Salvataggio rilevanza');
 }

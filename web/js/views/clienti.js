@@ -1,15 +1,37 @@
+// Anagrafica clienti: #/clienti/<anno>
+// Dati anagrafici + una colonna per ogni adempimento con la rilevanza
+// nell'anno selezionato (la rilevanza può cambiare di anno in anno).
+
 import { supabase } from '../supabase.js';
-import { caricaAdempimenti, caricaProfili, caricaTutte, impostaRilevanza, nomeUtente } from '../dati.js';
+import { caricaAdempimenti, caricaAnnualita, caricaProfili, caricaTutte, impostaRilevanza, nomeUtente } from '../dati.js';
 import { creaGriglia } from '../griglia.js';
 import { TIPOLOGIE, OPZIONI_TIPOLOGIA } from '../costanti.js';
 import { esc, formatDataOra, notifica, errore } from '../utils.js';
 
-export async function renderClienti(vista) {
+export async function renderClienti(vista, { percorso }) {
+  const [adempimenti, annualita] = await Promise.all([caricaAdempimenti(), caricaAnnualita()]);
+
+  // Anni disponibili: quelli aperti in almeno un adempimento
+  const anni = [...new Set(annualita.map((a) => a.anno))].sort((a, b) => a - b);
+  const annoCorrente = new Date().getFullYear();
+  const anno = anni.find((a) => String(a) === percorso[1])
+    ?? (anni.includes(annoCorrente) ? annoCorrente : anni.at(-1) ?? null);
+
+  // adempimento_id -> id dell'annualità dell'anno scelto (se aperta)
+  const annualitaDi = new Map(annualita.filter((a) => a.anno === anno).map((a) => [a.adempimento_id, a.id]));
+
   vista.innerHTML = `
     <header class="intestazione-pagina">
       <h2>Anagrafica clienti</h2>
       <button type="button" id="nuovo">+ Nuovo cliente</button>
     </header>
+    <nav class="linguette" aria-label="Anno">
+      ${anni.map((a) => `<a href="#/clienti/${a}" class="${a === anno ? 'attiva' : ''}">${a}</a>`).join('')}
+      <button type="button" class="link" id="nuovo-anno" title="Apre l'anno per tutti gli adempimenti">+ Anno</button>
+    </nav>
+    <p class="nota">${anno
+      ? `Le spunte degli adempimenti valgono per il <strong>${anno}</strong>. Quando si apre un anno nuovo vengono copiate dall'anno precedente.`
+      : 'Nessun anno aperto: aggiungine uno con "+ Anno".'}</p>
     <div id="griglia"><p class="vuoto">Caricamento…</p></div>
 
     <dialog id="dlg">
@@ -39,7 +61,7 @@ export async function renderClienti(vista) {
           </label>
         </div>
         <fieldset>
-          <legend>Adempimenti rilevanti</legend>
+          <legend>Adempimenti rilevanti${anno ? ` nel ${anno}` : ''}</legend>
           <div id="dlg-adempimenti" class="elenco-check"></div>
         </fieldset>
         <p class="nota" id="dlg-info"></p>
@@ -54,38 +76,66 @@ export async function renderClienti(vista) {
   const dlg = vista.querySelector('#dlg');
   const form = vista.querySelector('#f-cliente');
 
-  let adempimenti = [];
   let profili = new Map();
   let clienti = [];
-  let rilevanti = new Map(); // cliente_id -> Set(adempimento_id)
+  let rilevanti = new Map(); // annualita_id -> Set(cliente_id)
   let inModifica = null;
 
-  const eRilevante = (clienteId, adempimentoId) => rilevanti.get(clienteId)?.has(adempimentoId) ?? false;
+  const eRilevante = (clienteId, adempimentoId) =>
+    rilevanti.get(annualitaDi.get(adempimentoId))?.has(clienteId) ?? false;
 
-  function segnaRilevanza(clienteId, adempimentoId, valore) {
-    if (!rilevanti.has(clienteId)) rilevanti.set(clienteId, new Set());
-    if (valore) rilevanti.get(clienteId).add(adempimentoId);
-    else rilevanti.get(clienteId).delete(adempimentoId);
+  function segnaRilevanza(annualitaId, clienteId, valore) {
+    if (!rilevanti.has(annualitaId)) rilevanti.set(annualitaId, new Set());
+    if (valore) rilevanti.get(annualitaId).add(clienteId);
+    else rilevanti.get(annualitaId).delete(clienteId);
   }
 
   async function carica() {
-    const [adp, prof, resClienti, resRil] = await Promise.all([
-      caricaAdempimenti(),
+    const idAnnualita = [...annualitaDi.values()];
+    const [prof, resClienti, resRil] = await Promise.all([
       caricaProfili(),
       caricaTutte(() => supabase.from('clienti').select('*').order('id')),
-      caricaTutte(() => supabase.from('clienti_adempimenti')
-        .select('cliente_id, adempimento_id')
-        .eq('rilevante', true)
-        .order('id')),
+      idAnnualita.length
+        ? caricaTutte(() => supabase.from('clienti_annualita')
+          .select('annualita_id, cliente_id')
+          .in('annualita_id', idAnnualita)
+          .eq('rilevante', true)
+          .order('id'))
+        : { data: [], error: null },
     ]);
     if (errore(resClienti.error, 'Caricamento clienti') || errore(resRil.error, 'Caricamento rilevanza')) return false;
-    adempimenti = adp;
     profili = prof;
     clienti = resClienti.data;
     rilevanti = new Map();
-    resRil.data.forEach((r) => segnaRilevanza(r.cliente_id, r.adempimento_id, true));
+    resRil.data.forEach((r) => segnaRilevanza(r.annualita_id, r.cliente_id, true));
     return true;
   }
+
+  // ---------- Nuovo anno: si apre per tutti gli adempimenti ----------
+  vista.querySelector('#nuovo-anno').addEventListener('click', async () => {
+    if (!adempimenti.length) {
+      notifica('Non ci sono adempimenti.', 'errore');
+      return;
+    }
+    const proposto = anni.length ? anni.at(-1) + 1 : annoCorrente;
+    const risposta = prompt('Anno da aprire per tutti gli adempimenti:', String(proposto));
+    if (risposta === null) return;
+    const nuovo = Number(risposta.trim());
+    if (!Number.isInteger(nuovo) || nuovo < 2000 || nuovo > 2100) {
+      notifica('Anno non valido.', 'errore');
+      return;
+    }
+    const giaAperti = new Set(annualita.filter((a) => a.anno === nuovo).map((a) => a.adempimento_id));
+    const daAprire = adempimenti.filter((a) => !giaAperti.has(a.id)).map((a) => ({ adempimento_id: a.id, anno: nuovo }));
+    if (daAprire.length) {
+      const { error } = await supabase.from('annualita').insert(daAprire);
+      if (errore(error, 'Apertura anno')) return;
+      notifica(`Anno ${nuovo} aperto.`);
+    } else {
+      notifica(`L'anno ${nuovo} è già aperto per tutti gli adempimenti.`);
+    }
+    location.hash = `#/clienti/${nuovo}`;
+  });
 
   if (!(await carica())) return;
 
@@ -107,9 +157,11 @@ export async function renderClienti(vista) {
         tipo: 'booleano',
         classe: 'centro colonna-adempimento',
         valore: (r) => eRilevante(r.id, a.id),
-        html: (r) => `<label class="cella-check" title="${esc(a.nome)} rilevante per questo cliente">
-          <input type="checkbox" data-adempimento="${a.id}" ${eRilevante(r.id, a.id) ? 'checked' : ''}>
-        </label>`,
+        html: (r) => (annualitaDi.has(a.id)
+          ? `<label class="cella-check" title="${esc(a.nome)} ${anno} rilevante per questo cliente">
+              <input type="checkbox" data-adempimento="${a.id}" ${eRilevante(r.id, a.id) ? 'checked' : ''}>
+            </label>`
+          : `<span class="tenue" title="Anno ${anno ?? ''} non aperto per ${esc(a.nome)}">—</span>`),
       })),
     ],
     onClickRiga: (r) => apriDialog(r),
@@ -121,10 +173,10 @@ export async function renderClienti(vista) {
     const cb = e.target.closest('input[data-adempimento]');
     if (!cb) return;
     const clienteId = Number(cb.closest('tr').dataset.chiave);
-    const adempimentoId = Number(cb.dataset.adempimento);
+    const annualitaId = annualitaDi.get(Number(cb.dataset.adempimento));
     cb.disabled = true;
-    if (await impostaRilevanza(clienteId, adempimentoId, cb.checked)) {
-      segnaRilevanza(clienteId, adempimentoId, cb.checked);
+    if (await impostaRilevanza(annualitaId, clienteId, cb.checked)) {
+      segnaRilevanza(annualitaId, clienteId, cb.checked);
     } else {
       cb.checked = !cb.checked; // ripristino
     }
@@ -146,10 +198,13 @@ export async function renderClienti(vista) {
     vista.querySelector('#gruppi').innerHTML = gruppi.map((g) => `<option value="${esc(g)}">`).join('');
 
     vista.querySelector('#dlg-adempimenti').innerHTML = adempimenti.length
-      ? adempimenti.map((a) => `
-          <label class="check">
-            <input type="checkbox" data-adempimento="${a.id}" ${c && eRilevante(c.id, a.id) ? 'checked' : ''}> ${esc(a.nome)}
-          </label>`).join('')
+      ? adempimenti.map((a) => (annualitaDi.has(a.id)
+        ? `<label class="check">
+             <input type="checkbox" data-adempimento="${a.id}" ${c && eRilevante(c.id, a.id) ? 'checked' : ''}> ${esc(a.nome)}
+           </label>`
+        : `<label class="check tenue" title="Anno non aperto per questo adempimento">
+             <input type="checkbox" disabled> ${esc(a.nome)}
+           </label>`)).join('')
       : '<span class="tenue">Nessun adempimento definito.</span>';
 
     vista.querySelector('#dlg-info').textContent = c
@@ -182,11 +237,11 @@ export async function renderClienti(vista) {
     }
     clienteId = data.id;
 
-    // Salvo solo le rilevanze cambiate
+    // Salvo solo le rilevanze cambiate (per l'anno selezionato)
     for (const cb of vista.querySelectorAll('#dlg-adempimenti input[data-adempimento]')) {
       const adempimentoId = Number(cb.dataset.adempimento);
       if (cb.checked !== eRilevante(clienteId, adempimentoId)) {
-        await impostaRilevanza(clienteId, adempimentoId, cb.checked);
+        await impostaRilevanza(annualitaDi.get(adempimentoId), clienteId, cb.checked);
       }
     }
 
