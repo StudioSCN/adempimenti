@@ -7,16 +7,22 @@
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/app.js"></script>
 </head>
-<body>
-  <header class="testata">
-    <h1>Adempimenti <span>SC&amp;N</span></h1>
-    <nav id="nav" hidden>
-      <a href="#/adempimenti" data-rotta="adempimenti">Adempimenti</a>
+<body class="fuori">
+  <aside class="laterale" id="laterale" hidden>
+    <div class="marchio">Adempimenti <span>SC&amp;N</span></div>
+    <nav class="menu">
+      <a href="#/utenti" data-rotta="utenti">Anagrafica utenti</a>
+      <a href="#/clienti" data-rotta="clienti">Anagrafica clienti</a>
+      <div class="sezione">Adempimenti</div>
+      <div id="menu-adempimenti"></div>
+      <div class="sezione">Altro</div>
       <a href="#/attivita" data-rotta="attivita">Registro attività</a>
-      <a href="#/profilo" data-rotta="profilo" id="utente-corrente" class="utente"></a>
-      <button type="button" id="esci" class="secondario">Esci</button>
     </nav>
-  </header>
+    <div class="piede">
+      <a href="#/profilo" data-rotta="profilo" id="utente-corrente" title="Il mio profilo"></a>
+      <button type="button" id="esci" class="secondario piccolo">Esci</button>
+    </div>
+  </aside>
 
   <main id="app">
     <p class="vuoto">Caricamento…</p>

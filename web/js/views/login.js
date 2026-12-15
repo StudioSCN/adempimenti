@@ -4,6 +4,7 @@ import { notifica } from '../utils.js';
 export function renderLogin(main) {
   main.innerHTML = `
     <section class="card stretta">
+      <div class="marchio">Adempimenti <span>SC&amp;N</span></div>
       <h2>Accedi</h2>
       <form id="f-login" class="modulo">
         <label>Email

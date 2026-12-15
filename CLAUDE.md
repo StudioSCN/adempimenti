@@ -1,24 +1,30 @@
 # Adempimenti SC&N
 
-Webapp interna per gestire le scadenze/adempimenti (principalmente fiscali) dell'organizzazione.
+Webapp interna dello studio per gestire gli adempimenti (principalmente fiscali) **per cliente**.
 Più utenti, ognuno con il proprio login, lavorano sulla stessa base dati; deve sempre essere possibile ricostruire chi ha fatto cosa.
 
-## Stack
-- Frontend: HTML + JavaScript vanilla (moduli ES), **nessun build, nessun Node.js**. Client Supabase caricato da CDN (jsdelivr `+esm`).
-- Backend: Supabase (Postgres + Auth + Edge Functions + pg_cron).
-- Hosting: GitHub Pages, pubblicato dalla GitHub Action `.github/workflows/pubblica-pages.yml` (solo la cartella `web/`).
-- Sul PC di sviluppo non ci sono Node, gh, Supabase CLI: le migrazioni SQL si eseguono a mano nel SQL Editor di Supabase.
+## Modello
+- **Anagrafica utenti** (`profili`): utenti creati a mano da Supabase; a ciascuno si assegna un colore da tavolozza fissa (`PALETTE` in `web/js/costanti.js` = vincolo CHECK su `profili.colore`).
+- **Anagrafica clienti** (`clienti`): codice, denominazione, gruppo, tipologia (enum `tipologia_cliente`), attivo. Niente eliminazione: si disattiva.
+- **Adempimenti** (`adempimenti`): un record per ogni scheda (per ora solo IMU). Si creano via SQL; il menu e le colonne dell'anagrafica clienti si generano da questa tabella.
+- **Rilevanza / righe scheda** (`clienti_adempimenti`): una riga per coppia cliente-adempimento con `rilevante`. Non si cancella mai (togliere la spunta = `rilevante=false`) così i dati della scheda non si perdono. Le colonne specifiche delle schede verranno costruite con l'utente, una alla volta.
+- **Registro attività** (`registro_attivita`): scritto solo dai trigger `registra_attivita()`.
 
-## Struttura
-- `web/` — la webapp statica. `js/app.js` = auth + router su hash (`#/adempimenti`, `#/attivita`, `#/profilo`); una vista per file in `js/views/`.
-- `supabase/migrations/` — SQL numerato (`0001_...`, `0002_...`). Non modificare una migrazione già eseguita: aggiungerne una nuova.
-- `supabase/functions/` — Edge Functions (Deno/TypeScript).
-- `supabase/setup/` — script da eseguire una volta con valori da sostituire (es. cron + Vault).
+## Stack
+- Frontend: HTML + JavaScript vanilla (moduli ES), **nessun build, nessun Node.js**. Client Supabase da CDN (jsdelivr `+esm`).
+- Backend: Supabase (Postgres + Auth). Hosting: GitHub Pages tramite `.github/workflows/pubblica-pages.yml` (solo `web/`).
+- Sul PC non ci sono Node, gh, Supabase CLI: le migrazioni SQL le esegue l'utente nel SQL Editor. Il push su GitHub lo fa Claude (account aziendale `StudioSCN`, identità git locale alla repo).
+
+## Struttura frontend
+- `js/app.js`: auth, menu laterale, router su hash (`#/utenti`, `#/clienti`, `#/adempimento/<codice>`, `#/attivita`, `#/profilo`).
+- `js/griglia.js`: griglia riutilizzabile. **Ogni anagrafica e ogni scheda deve essere filtrabile e ordinabile su ogni colonna**: usare sempre `creaGriglia`.
+- `js/views/`: una pagina per file. Colonne specifiche delle schede: `COLONNE_SPECIFICHE` in `views/scheda.js`.
+- Le richieste che possono superare 1000 righe passano da `caricaTutte()` (`js/dati.js`).
 
 ## Convenzioni
 - Nomi in italiano (tabelle, colonne, funzioni, variabili, testi UI).
-- Ogni nuova tabella con dati di business deve avere: RLS attiva con policy basate su `public.utente_attivo()`, il trigger `public.registra_attivita()` per l'audit, e se serve colonne `creato_da/modificato_da` valorizzate da trigger (mai dal client).
-- `registro_attivita` è scritto solo dai trigger; il client non deve poterlo modificare.
-- Nel frontend, ogni dato inserito in `innerHTML` passa da `esc()` (`web/js/utils.js`).
-- Mai mettere la chiave service_role / secret nel frontend.
-- Allegati: per ora esclusi. Funzionalità aggiuntive verranno descritte dall'utente.
+- Migrazioni numerate in `supabase/migrations/`; mai modificare una migrazione già eseguita, aggiungerne una nuova.
+- Ogni nuova tabella: RLS con policy basate su `public.utente_attivo()`, trigger `imposta_timbri()` (se ha creato_/modificato_) e trigger `registra_attivita()`. Deve avere una colonna `id`.
+- Nel frontend ogni dato inserito in `innerHTML` passa da `esc()`.
+- Mai la chiave service_role / secret nel frontend.
+- Allegati: esclusi per ora. Email di promemoria: volute, da riprogettare quando le schede avranno date/scadenze.

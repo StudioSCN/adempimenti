@@ -1,8 +1,4 @@
-export const STATI = {
-  da_fare: 'Da fare',
-  in_corso: 'In corso',
-  completato: 'Completato',
-};
+import { colore } from './costanti.js';
 
 /** Escape per inserire testo dentro innerHTML. Usarlo per OGNI dato dal database. */
 export function esc(valore) {
@@ -24,11 +20,12 @@ export function formatDataOra(ts) {
   return new Date(ts).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-/** Data locale di oggi spostata di n giorni, formato 'YYYY-MM-DD'. */
-export function dataISO(n = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Pallino colorato per un colore della tavolozza (chiave, es. 'blu'). */
+export function pallino(chiaveColore, titolo = '') {
+  const c = colore(chiaveColore);
+  return c
+    ? `<span class="pallino" style="background:${c.hex}" title="${esc(titolo || c.etichetta)}"></span>`
+    : '<span class="pallino nessuno" title="Nessun colore"></span>';
 }
 
 /** Messaggio temporaneo in basso a destra. tipo: 'ok' | 'errore' */

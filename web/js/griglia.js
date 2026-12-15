@@ -1,0 +1,199 @@
+// Griglia riutilizzabile: ogni colonna è ordinabile (clic sull'intestazione)
+// e filtrabile (riga di filtri sotto le intestazioni).
+//
+// Definizione di una colonna:
+//   id        identificativo univoco (anche chiave del filtro salvato)
+//   titolo    testo dell'intestazione
+//   tipo      'testo' (default) | 'scelta' | 'booleano'
+//   valore    r => valore grezzo           (default: r[id])
+//   testo     r => testo da mostrare/filtrare (default: valore come stringa)
+//   html      r => HTML della cella        (default: testo con escape)
+//   ordina    r => chiave di ordinamento   (default: testo per 'scelta', altrimenti valore)
+//   opzioni   [{ valore, etichetta }]      per il filtro delle colonne 'scelta'
+//   classe    classe CSS di intestazione e celle
+//   filtrabile / ordinabile   false per disattivare
+//
+// Filtri e ordinamento restano memorizzati (per id griglia) finché la pagina è aperta.
+
+import { esc } from './utils.js';
+
+const statiSalvati = new Map();
+const collator = new Intl.Collator('it', { numeric: true, sensitivity: 'base' });
+const VUOTO = '__vuoto__';
+
+const vuoto = (v) => v === null || v === undefined || v === '';
+
+export function creaGriglia(contenitore, opzioni) {
+  const {
+    id,
+    colonne,
+    chiaveRiga = (r) => r.id,
+    onClickRiga = null,
+    classeRiga = null,
+    testoVuoto = 'Nessun elemento.',
+    ordinamentoIniziale = null, // { col, dir: 'asc' | 'desc' }
+  } = opzioni;
+
+  if (!statiSalvati.has(id)) statiSalvati.set(id, { ordina: ordinamentoIniziale, filtri: {} });
+  const stato = statiSalvati.get(id);
+
+  let righe = [];
+  let perChiave = new Map();
+
+  const valore = (c, r) => (c.valore ? c.valore(r) : r[c.id]);
+  const testo = (c, r) => {
+    if (c.testo) return c.testo(r) ?? '';
+    const v = valore(c, r);
+    if (c.tipo === 'booleano') return v ? 'Sì' : 'No';
+    return vuoto(v) ? '' : String(v);
+  };
+  const cella = (c, r) => (c.html ? c.html(r) : esc(testo(c, r)));
+  const chiaveOrdine = (c, r) => {
+    if (c.ordina) return c.ordina(r);
+    return c.tipo === 'scelta' ? testo(c, r) : valore(c, r);
+  };
+
+  function controlloFiltro(c) {
+    if (c.filtrabile === false) return '';
+    const f = stato.filtri[c.id] ?? '';
+    const sel = (v) => (f === v ? ' selected' : '');
+    if (c.tipo === 'booleano') {
+      return `<select data-filtro="${esc(c.id)}" aria-label="Filtra ${esc(c.titolo)}">
+        <option value="">Tutti</option>
+        <option value="si"${sel('si')}>Sì</option>
+        <option value="no"${sel('no')}>No</option>
+      </select>`;
+    }
+    if (c.tipo === 'scelta') {
+      return `<select data-filtro="${esc(c.id)}" aria-label="Filtra ${esc(c.titolo)}">
+        <option value="">Tutti</option>
+        ${(c.opzioni ?? []).map((o) => `<option value="${esc(o.valore)}"${sel(String(o.valore))}>${esc(o.etichetta)}</option>`).join('')}
+        <option value="${VUOTO}"${sel(VUOTO)}>(vuoto)</option>
+      </select>`;
+    }
+    return `<input type="search" data-filtro="${esc(c.id)}" value="${esc(f)}" placeholder="Filtra…" aria-label="Filtra ${esc(c.titolo)}">`;
+  }
+
+  contenitore.innerHTML = `
+    <div class="griglia-info">
+      <span class="conteggio"></span>
+      <button type="button" class="link azzera" hidden>Azzera filtri</button>
+    </div>
+    <div class="griglia-scroll">
+      <table class="griglia">
+        <thead>
+          <tr class="intestazioni">
+            ${colonne.map((c) => `<th data-col="${esc(c.id)}" class="${c.ordinabile === false ? '' : 'ordinabile'} ${c.classe ?? ''}"
+                 ${c.ordinabile === false ? '' : 'title="Clic per ordinare"'}>
+                 ${esc(c.titolo)}<span class="freccia"></span></th>`).join('')}
+          </tr>
+          <tr class="riga-filtri">
+            ${colonne.map((c) => `<th class="${c.classe ?? ''}">${controlloFiltro(c)}</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>`;
+
+  const tbody = contenitore.querySelector('tbody');
+  const conteggio = contenitore.querySelector('.conteggio');
+  const azzera = contenitore.querySelector('.azzera');
+
+  function passa(r) {
+    for (const c of colonne) {
+      const f = stato.filtri[c.id];
+      if (!f) continue;
+      if (c.tipo === 'booleano') {
+        if ((f === 'si') !== Boolean(valore(c, r))) return false;
+      } else if (c.tipo === 'scelta') {
+        const v = valore(c, r);
+        if (f === VUOTO ? !vuoto(v) : String(v) !== f) return false;
+      } else if (!testo(c, r).toLowerCase().includes(f.toLowerCase())) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function confronta(a, b, c, dir) {
+    const va = chiaveOrdine(c, a);
+    const vb = chiaveOrdine(c, b);
+    // I valori vuoti vanno sempre in fondo
+    if (vuoto(va) && vuoto(vb)) return 0;
+    if (vuoto(va)) return 1;
+    if (vuoto(vb)) return -1;
+    let r;
+    if (typeof va === 'number' && typeof vb === 'number') r = va - vb;
+    else if (typeof va === 'boolean' || typeof vb === 'boolean') r = Number(Boolean(vb)) - Number(Boolean(va)); // Sì prima di No
+    else r = collator.compare(String(va), String(vb));
+    return r * dir;
+  }
+
+  function disegnaCorpo() {
+    let visibili = righe.filter(passa);
+    const c = stato.ordina && colonne.find((x) => x.id === stato.ordina.col);
+    if (c) {
+      const dir = stato.ordina.dir === 'desc' ? -1 : 1;
+      visibili = [...visibili].sort((a, b) => confronta(a, b, c, dir));
+    }
+
+    tbody.innerHTML = visibili.length
+      ? visibili.map((r) => `
+          <tr data-chiave="${esc(chiaveRiga(r))}" class="${onClickRiga ? 'cliccabile' : ''} ${classeRiga ? classeRiga(r) : ''}">
+            ${colonne.map((col) => `<td class="${col.classe ?? ''}">${cella(col, r)}</td>`).join('')}
+          </tr>`).join('')
+      : `<tr><td colspan="${colonne.length}" class="vuoto">${righe.length ? 'Nessun risultato con i filtri impostati.' : esc(testoVuoto)}</td></tr>`;
+
+    conteggio.textContent = visibili.length === righe.length
+      ? `${righe.length} ${righe.length === 1 ? 'riga' : 'righe'}`
+      : `${visibili.length} di ${righe.length} righe`;
+    azzera.hidden = !Object.values(stato.filtri).some(Boolean);
+
+    contenitore.querySelectorAll('th[data-col]').forEach((th) => {
+      const attiva = stato.ordina?.col === th.dataset.col;
+      th.classList.toggle('ordinata', attiva);
+      th.querySelector('.freccia').textContent = attiva ? (stato.ordina.dir === 'desc' ? ' ▼' : ' ▲') : '';
+    });
+  }
+
+  // Ordinamento: clic ciclico crescente -> decrescente -> nessuno
+  contenitore.querySelector('.intestazioni').addEventListener('click', (e) => {
+    const th = e.target.closest('th.ordinabile');
+    if (!th) return;
+    const col = th.dataset.col;
+    if (stato.ordina?.col !== col) stato.ordina = { col, dir: 'asc' };
+    else if (stato.ordina.dir === 'asc') stato.ordina = { col, dir: 'desc' };
+    else stato.ordina = null;
+    disegnaCorpo();
+  });
+
+  contenitore.querySelector('.riga-filtri').addEventListener('input', (e) => {
+    const campo = e.target.closest('[data-filtro]');
+    if (!campo) return;
+    stato.filtri[campo.dataset.filtro] = campo.value;
+    disegnaCorpo();
+  });
+
+  azzera.addEventListener('click', () => {
+    stato.filtri = {};
+    contenitore.querySelectorAll('[data-filtro]').forEach((el) => { el.value = ''; });
+    disegnaCorpo();
+  });
+
+  tbody.addEventListener('click', (e) => {
+    if (!onClickRiga) return;
+    // I controlli dentro le celle (checkbox, link, pulsanti) gestiscono da soli il clic
+    if (e.target.closest('input, select, button, a, label')) return;
+    const tr = e.target.closest('tr[data-chiave]');
+    if (tr) onClickRiga(perChiave.get(tr.dataset.chiave));
+  });
+
+  return {
+    /** Sostituisce i dati e ridisegna mantenendo filtri e ordinamento. */
+    aggiorna(nuoveRighe) {
+      righe = nuoveRighe;
+      perChiave = new Map(righe.map((r) => [String(chiaveRiga(r)), r]));
+      disegnaCorpo();
+    },
+  };
+}
