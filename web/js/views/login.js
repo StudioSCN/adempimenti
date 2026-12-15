@@ -15,7 +15,7 @@ export function renderLogin(main) {
         <button type="submit">Accedi</button>
         <button type="button" class="link" id="pwd-dimenticata">Password dimenticata?</button>
       </form>
-      <p class="nota">L'accesso è solo su invito: chiedi a un amministratore di invitarti.</p>
+      <p class="nota">Gli account sono creati dall'amministratore: se non hai le credenziali, chiedile a lui.</p>
     </section>`;
 
   const form = main.querySelector('#f-login');

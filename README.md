@@ -2,7 +2,7 @@
 
 Webapp interna per gestire le scadenze e gli adempimenti (principalmente fiscali).
 
-- **Più utenti**, ognuno con il proprio login (accesso solo su invito).
+- **Più utenti**, ognuno con il proprio login (account creati dall'amministratore in Supabase).
 - **Registro attività**: ogni creazione, modifica ed eliminazione viene registrata con autore, data e valori prima/dopo.
 - **Promemoria via email**: riepilogo giornaliero degli adempimenti scaduti o in scadenza.
 - Frontend in HTML + JavaScript (nessun build), backend su **Supabase**, pubblicazione su **GitHub Pages**.
@@ -40,9 +40,18 @@ supabase/
 > La chiave publishable può stare nel codice pubblico: i dati sono protetti dalle regole RLS del database.
 > La chiave **secret / service_role** invece non va **mai** messa nel frontend.
 
-### 2. Invitare gli utenti
+### 2. Creare gli utenti
 
-**Authentication → Users → Add user → Send invitation**. L'utente riceve un'email, clicca il link, arriva sulla webapp e imposta la propria password.
+Gli utenti si creano a mano da Supabase (le registrazioni libere sono disattivate):
+
+1. **Authentication → Users → Add user → Create new user**.
+2. Inserisci email e una password provvisoria e lascia spuntato **Auto Confirm User**.
+3. Comunica le credenziali all'utente: al primo accesso cambia la password dalla pagina del proprio profilo (link con la sua email in alto a destra).
+
+Il profilo nella tabella `profili` viene creato in automatico, con nome visualizzato uguale alla parte dell'email prima della `@`.
+Per cambiarlo: **Table Editor → profili → colonna `nome`**, oppure lo cambia l'utente dal proprio profilo.
+
+In alternativa si può usare **Add user → Send invitation**: l'utente riceve un'email e imposta da solo la password.
 
 Per **disabilitare** un utente (es. un collega che lascia): in **Table Editor → profili** metti `attivo = false`. Lo storico delle sue azioni resta nel registro.
 
