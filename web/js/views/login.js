@@ -5,7 +5,7 @@ export function renderLogin(main) {
   main.innerHTML = `
     <section class="card stretta">
       <div class="marchio">
-        <img src="img/logo.png" alt="SC&amp;N Dottori Commercialisti Associati">
+        <img src="img/logo.png" alt="SC&amp;N Dottori Commercialisti Associati" width="240" height="144">
         <div class="nome-app">Adempimenti</div>
       </div>
       <h2>Accedi</h2>

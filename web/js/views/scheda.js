@@ -197,6 +197,8 @@ export async function renderScheda(vista, { percorso }) {
   const colonneScheda = definizioni.map((d) => {
     const col = colonnaGriglia(d, profili, anno);
     if (d.gruppo && statoBlocchi.has(d.gruppo)) col.classeCella = (r) => classeBlocco(d.gruppo, r);
+    // Fatto e Controllato restano visibili anche con il blocco compresso
+    if (d.ruolo === 'fatto' || d.ruolo === 'controllato') col.sempreVisibile = true;
 
     if (d.tipo === 'si_no') {
       col.modifica = { casella: true, salva: (r, spuntata) => salva(r, { [d.chiave]: spuntata ? true : null }) };

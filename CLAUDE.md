@@ -33,5 +33,6 @@ Più utenti, ognuno con il proprio login, lavorano sulla stessa base dati; deve 
 - Il progetto Supabase NON concede permessi automatici sulle nuove tabelle: ogni nuova tabella/funzione richiede `GRANT` espliciti a `authenticated` (solo quelli necessari, vedi 0004), altrimenti "permission denied".
 - Ogni nuova tabella: RLS con policy basate su `public.utente_attivo()`, trigger `imposta_timbri()` (se ha creato_/modificato_) e trigger `registra_attivita()`. Deve avere una colonna `id`.
 - Nel frontend ogni dato inserito in `innerHTML` passa da `esc()`.
+- Quando si modifica `css/style.css`, aggiornare il `?v=` del link in `index.html` (GitHub Pages tiene in cache i file per 10 minuti).
 - Mai la chiave service_role / secret nel frontend.
 - Allegati: esclusi per ora. Email di promemoria: volute, da riprogettare quando le schede avranno date/scadenze.

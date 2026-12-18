@@ -17,6 +17,7 @@
 //               un'intestazione comune e sono separate dalle altre
 //               (il blocco si comprime/espande dal pulsante nella sua intestazione)
 //   idGruppo    chiave stabile del blocco per ricordare se è compresso (default: gruppo)
+//   sempreVisibile  true: la colonna resta visibile anche col blocco compresso
 //   modifica    modifica direttamente nella cella:
 //                 { editor: r => HTML di un input/select, leggi: el => valore,
 //                   salva: async (r, valore) => true se riuscito }
@@ -112,9 +113,12 @@ export function creaGriglia(contenitore, opzioni) {
     const fatti = new Set();
     for (const c of tutte) {
       const k = c.gruppo ? chiaveBlocco(c) : null;
-      if (k && chiusi.has(k)) {
-        if (!fatti.has(k)) { fatti.add(k); risultato.push(segnaposto(c)); }
-      } else risultato.push(c);
+      if (!k || !chiusi.has(k) || c.sempreVisibile) risultato.push(c);
+      else if (!fatti.has(k) && !tutte.some((x) => x.sempreVisibile && chiaveBlocco(x) === k)) {
+        // blocco compresso senza colonne sempre visibili: una colonna segnaposto
+        fatti.add(k);
+        risultato.push(segnaposto(c));
+      }
     }
     return risultato;
   }
