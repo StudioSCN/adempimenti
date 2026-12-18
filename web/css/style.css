@@ -34,10 +34,21 @@ code { background: #eef0f3; padding: .1em .35em; border-radius: 4px; }
   padding: 1rem .75rem;
 }
 .laterale[hidden] { display: none; }
-.marchio { font-size: 1.1rem; font-weight: 600; color: #fff; padding: .25rem .5rem 1.25rem; }
-.marchio span { color: #93b4ff; }
-.card .marchio { color: var(--testo); padding: 0 0 1rem; }
-.card .marchio span { color: var(--primario); }
+/* Logo: rettangolo bianco con angoli arrotondati */
+.laterale .marchio {
+  display: block; background: #fff; border-radius: 12px; padding: .6rem .75rem;
+  margin: 0 .1rem 1.1rem; box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+}
+.laterale .marchio img { display: block; width: 100%; height: auto; }
+.card .marchio { text-align: center; padding: 0 0 1.25rem; }
+.card .marchio img {
+  display: block; width: 240px; max-width: 100%; height: auto; margin: 0 auto;
+  background: #fff; border: 1px solid var(--bordo); border-radius: 14px; padding: .9rem 1.1rem;
+}
+.card .marchio .nome-app {
+  margin-top: .6rem; font-size: .8rem; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--testo-tenue);
+}
 
 .menu { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow-y: auto; }
 .menu a, #menu-adempimenti a {

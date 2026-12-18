@@ -4,7 +4,10 @@ import { notifica } from '../utils.js';
 export function renderLogin(main) {
   main.innerHTML = `
     <section class="card stretta">
-      <div class="marchio">Adempimenti <span>SC&amp;N</span></div>
+      <div class="marchio">
+        <img src="img/logo.png" alt="SC&amp;N Dottori Commercialisti Associati">
+        <div class="nome-app">Adempimenti</div>
+      </div>
       <h2>Accedi</h2>
       <form id="f-login" class="modulo">
         <label>Email
@@ -16,7 +19,7 @@ export function renderLogin(main) {
         <button type="submit">Accedi</button>
         <button type="button" class="link" id="pwd-dimenticata">Password dimenticata?</button>
       </form>
-      <p class="nota">Gli account sono creati dall'amministratore: se non hai le credenziali, chiedile a lui.</p>
+      <p class="nota">Non è possibile registrarsi da qui: se non hai le credenziali, chiedile all'amministratore.</p>
     </section>`;
 
   const form = main.querySelector('#f-login');
